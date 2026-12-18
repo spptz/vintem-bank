@@ -4,9 +4,9 @@
 
 > Every penny counts. *(A "vintém" was an old Brazilian coin of very little value.)*
 
-A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
+A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is aboconsegue testarut keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end complete (136 automated tests); front end in progress.
+**Status:** back end complete (152 automated tests); front end in progress.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -15,7 +15,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Atomic transfers that stay correct under concurrency:** both accounts are locked in ascending id order. One test fires 30 simultaneous transfers from an account that can only afford 10: exactly 10 succeed, the balance never goes negative and the total across accounts never changes.
 - **Real idempotency:** repeating a request with the same `Idempotency-Key` returns the original receipt without charging twice, even when 10 repeats arrive at the same time.
 - **Tests that prove what they claim:** the concurrency and performance tests were validated by deliberately breaking the code (no lock, no lock ordering, N+1 queries) and checking that they fail.
-- **Security designed for a bank:** 10-minute JWTs that carry only the user id, login attempt limiting, a login that doesn't reveal who has an account, and a nighttime transfer limit.
+- **Security designed for a bank:** 10-minute JWTs that carry only the user id, refresh tokens in `HttpOnly` cookies with rotation and theft detection, login attempt limiting, a login that doesn't reveal who has an account, and a nighttime transfer limit.
 
 ## Tech stack
 
@@ -71,6 +71,8 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **The source account is never taken from the request:** it always comes from the authenticated user (a custom `@UsuarioLogado` annotation), never from the URL or the body.
 - **No personal data in the JWT:** the token carries only the user id and lasts 10 minutes. Anyone can read a JWT's payload; the signature only prevents tampering.
 - **Unencrypted token (no JWE), on purpose:** since the token carries only the id and travels over HTTPS, encrypting it would add little. The real risk is the whole token being stolen, which is reduced by its short lifetime and by where the front end stores it.
+- **Rotating refresh tokens with theft detection:** the access token lives only in the front end's memory; the refresh token goes in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie that JavaScript can't read. Every refresh swaps it for a new one. If an already-used token shows up again, someone has a copy: the whole session is revoked. Two tabs refreshing at once don't count as theft (there is a 10-second grace window, and the token is locked during refresh). The database stores only each token's SHA-256 hash.
+- **Bank-style sessions:** 10 minutes of inactivity end the session; even with continuous use, the maximum is 8 hours.
 - **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response, in the same time.
 - **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes; real banks combine this with per-IP limits.
 - **Nighttime limit:** from 8 p.m. to 6 a.m. (Brasília time), the sum of transfers sent in the same night is capped at R$ 10,000.00. Capping the sum, not each transfer, is what actually protects the customer.
@@ -100,6 +102,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 ```mermaid
 erDiagram
     USUARIO ||--|| CONTA : possui
+    USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     TRANSACAO ||--|{ LANCAMENTO : gera
 
@@ -138,18 +141,32 @@ erDiagram
         decimal saldo_apos
         datetime data_hora
     }
+    REFRESH_TOKEN {
+        bigint id PK
+        bigint usuario_id FK
+        char familia
+        char hash_token UK
+        datetime expira_em
+        datetime sessao_expira_em
+        datetime usado_em
+        datetime revogado_em
+    }
 ```
 
 A transfer creates one transaction (*transacao*) and two ledger entries (*lancamento*): a debit on the source account and a credit on the destination. A deposit creates one transaction and one ledger entry. The statement is the list of an account's ledger entries.
 
 ## API
 
-Interactive docs (Swagger): `http://localhost:8080/swagger-ui.html`
+All routes live under the `/api` prefix (e.g. `/api/auth/login`), so the front end and the API can share the same origin.
+
+Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 
 | Method | Route | Description |
 |---|---|---|
 | `POST` | `/auth/cadastro` | Signs up the user, creates the account and returns the token |
 | `POST` | `/auth/login` | Logs in by e-mail or CPF and returns the token; locks after 5 failures |
+| `POST` | `/auth/refresh` | Renews the access token using the session cookie (with rotation) |
+| `POST` | `/auth/logout` | Ends the session on the server and clears the cookie |
 | `GET` | `/conta` | Branch, number, balance and status of the account |
 | `POST` | `/depositos` | Simulated deposit (requires `Idempotency-Key`) |
 | `GET` | `/contas/{numero}` | Shows who will receive the money, before confirming a transfer |
@@ -199,7 +216,7 @@ vintem-bank/
    ./mvnw spring-boot:run      # on Windows (PowerShell/CMD): .\mvnw.cmd spring-boot:run
    ```
 
-   On startup, Flyway creates the tables automatically. The API runs at `http://localhost:8080` and Swagger at `http://localhost:8080/swagger-ui.html`.
+   On startup, Flyway creates the tables automatically. The API runs at `http://localhost:8080/api` and Swagger at `http://localhost:8080/api/swagger-ui.html`.
 
 ### Tests
 
@@ -208,7 +225,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 136 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 152 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 

@@ -35,6 +35,10 @@ spring:
 
 server:
   port: ${PORT:8080}
+  servlet:
+    # Toda a API fica em /api (ex.: /api/auth/login). Assim, o front e a API podem morar no mesmo
+    # endereço sem que as rotas do React (/extrato) colidam com as da API (/api/extrato).
+    context-path: /api
 
 vintem:
   # Fuso de quem usa o banco. Datas do extrato e o horário do limite noturno são contados nele.
@@ -44,6 +48,15 @@ vintem:
     segredo: ${JWT_SECRET:}
     expiracao: ${JWT_EXPIRACAO:10m}
     emissor: vintem-bank
+  sessao:
+    # Sem usar o app por 10 minutos, a sessão termina (cada renovação recomeça a contagem).
+    inatividade: 10m
+    # Mesmo usando, depois de 8 horas é preciso entrar de novo com a senha.
+    duracao-maxima: 8h
+    # Duas abas renovando juntas: reuso dentro desta janela não é tratado como roubo.
+    janela-de-reuso: 10s
+    cookie-caminho: /api/auth
+    cookie-seguro: ${COOKIE_SEGURO:true}
   login:
     # Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
     tentativas-maximas: 5

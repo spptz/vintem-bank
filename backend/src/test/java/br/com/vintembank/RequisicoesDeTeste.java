@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.jayway.jsonpath.JsonPath;
 
+import jakarta.servlet.http.Cookie;
+
 /** Atalhos para montar as requisições da API nos testes. */
 public final class RequisicoesDeTeste {
 
@@ -52,6 +54,35 @@ public final class RequisicoesDeTeste {
 				{ "identificador": "%s", "senha": "%s" }
 				""".formatted(identificador, senha);
 		return mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(corpo));
+	}
+
+	/** O valor do cookie de sessão (refresh token) que veio numa resposta, ou null. */
+	public static String cookieDeSessao(ResultActions resposta) {
+		for (String cookie : resposta.andReturn().getResponse().getHeaders(HttpHeaders.SET_COOKIE)) {
+			if (cookie.startsWith("vintem_refresh=")) {
+				String valor = cookie.substring("vintem_refresh=".length(), cookie.indexOf(';'));
+				return valor.isEmpty() ? null : valor;
+			}
+		}
+		return null;
+	}
+
+	/** POST /auth/refresh, enviando o refresh token como cookie (null: sem cookie). */
+	public static ResultActions renovar(MockMvc mvc, String refreshToken) throws Exception {
+		MockHttpServletRequestBuilder requisicao = post("/auth/refresh");
+		if (refreshToken != null) {
+			requisicao.cookie(new Cookie("vintem_refresh", refreshToken));
+		}
+		return mvc.perform(requisicao);
+	}
+
+	/** POST /auth/logout, enviando o refresh token como cookie (null: sem cookie). */
+	public static ResultActions sair(MockMvc mvc, String refreshToken) throws Exception {
+		MockHttpServletRequestBuilder requisicao = post("/auth/logout");
+		if (refreshToken != null) {
+			requisicao.cookie(new Cookie("vintem_refresh", refreshToken));
+		}
+		return mvc.perform(requisicao);
 	}
 
 	public static ResultActions consultarConta(MockMvc mvc, Sessao sessao) throws Exception {

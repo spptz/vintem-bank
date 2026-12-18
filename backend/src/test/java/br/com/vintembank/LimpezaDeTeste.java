@@ -26,6 +26,8 @@ public final class LimpezaDeTeste {
 		String marcadores = String.join(", ", Collections.nCopies(emails.length, "?"));
 		Object[] parametros = emails;
 
+		jdbc.update("DELETE r FROM refresh_token r JOIN usuario u ON u.id = r.usuario_id WHERE u.email IN (%s)"
+				.formatted(marcadores), parametros);
 		jdbc.update("""
 				DELETE l FROM lancamento l
 				JOIN transacao t ON t.id = l.transacao_id

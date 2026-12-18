@@ -6,7 +6,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end concluído (136 testes automatizados); front-end em desenvolvimento.
+**Status:** back-end concluído (152 testes automatizados); front-end em desenvolvimento.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -15,7 +15,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Transferências atômicas e seguras sob concorrência:** as duas contas são travadas em ordem crescente de id. Um teste dispara 30 transferências simultâneas com saldo para só 10: exatamente 10 passam, o saldo nunca fica negativo e a soma das contas não muda.
 - **Idempotência de verdade:** repetir uma requisição com o mesmo `Idempotency-Key` devolve o comprovante original, sem cobrar duas vezes, inclusive com 10 repetições chegando ao mesmo tempo.
 - **Testes que provam o que dizem:** os testes de concorrência e de desempenho foram validados sabotando o código de propósito (sem trava, sem ordenação, com N+1) e conferindo que eles falham.
-- **Segurança pensada para banco:** JWT de 10 minutos só com o id do usuário, limite de tentativas de login, login que não revela quem tem cadastro, limite noturno para transferências.
+- **Segurança pensada para banco:** JWT de 10 minutos só com o id do usuário, refresh token em cookie `HttpOnly` com rotação e detecção de roubo, limite de tentativas de login, login que não revela quem tem cadastro, limite noturno para transferências.
 
 ## Tecnologias
 
@@ -69,6 +69,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Conta de origem segura:** ela vem sempre do usuário autenticado (anotação `@UsuarioLogado`), nunca da URL ou do corpo da requisição.
 - **JWT sem dados pessoais:** o token leva só o id do usuário e vale 10 minutos. O conteúdo de um JWT pode ser lido por qualquer um; a assinatura só impede que seja alterado.
 - **Token não criptografado (sem JWE), por escolha:** como o token carrega só o id e trafega por HTTPS, criptografá-lo protegeria pouco. O risco real é o roubo do token inteiro, reduzido pela validade curta e pela escolha de onde o front guarda o token.
+- **Refresh token com rotação e detecção de roubo:** o token de acesso fica só na memória do front; o refresh token vai num cookie `HttpOnly`, `Secure` e `SameSite=Strict`, que o JavaScript não consegue ler. A cada renovação ele é trocado por um novo. Se um token já usado aparece de novo, alguém tem uma cópia: a sessão inteira é revogada. Duas abas renovando juntas não contam como roubo (há uma janela de 10 segundos, e o token é travado durante a renovação). No banco fica só o hash SHA-256 de cada token.
+- **Sessão de banco:** 10 minutos sem usar o app encerram a sessão; mesmo usando, o máximo é de 8 horas.
 - **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
 - **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). Erros pelo e-mail e pelo CPF somam juntos, e a linha do usuário é travada durante o login, para que tentativas simultâneas não escapem do limite. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos; bancos reais combinam isso com limite por IP.
 - **Limite noturno:** das 20h às 6h (horário de Brasília), a soma das transferências enviadas na mesma noite é limitada a R$ 10.000,00. Somar, e não limitar cada transferência, é o que protege de fato.
@@ -98,6 +100,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 ```mermaid
 erDiagram
     USUARIO ||--|| CONTA : possui
+    USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     TRANSACAO ||--|{ LANCAMENTO : gera
 
@@ -136,18 +139,32 @@ erDiagram
         decimal saldo_apos
         datetime data_hora
     }
+    REFRESH_TOKEN {
+        bigint id PK
+        bigint usuario_id FK
+        char familia
+        char hash_token UK
+        datetime expira_em
+        datetime sessao_expira_em
+        datetime usado_em
+        datetime revogado_em
+    }
 ```
 
 Uma transferência gera uma transação e dois lançamentos: um débito na origem e um crédito no destino. Um depósito gera uma transação e um lançamento. O extrato é a lista de lançamentos da conta.
 
 ## API
 
-Documentação interativa (Swagger): `http://localhost:8080/swagger-ui.html`
+Todas as rotas ficam sob o prefixo `/api` (ex.: `/api/auth/login`), para o front e a API poderem morar no mesmo endereço.
+
+Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 
 | Método | Rota | Descrição |
 |---|---|---|
 | `POST` | `/auth/cadastro` | Cria o usuário e a conta, e devolve o token |
 | `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token; bloqueia após 5 erros |
+| `POST` | `/auth/refresh` | Renova o token de acesso usando o cookie de sessão (com rotação) |
+| `POST` | `/auth/logout` | Encerra a sessão no servidor e apaga o cookie |
 | `GET` | `/conta` | Agência, número, saldo e status da conta |
 | `POST` | `/depositos` | Depósito simulado (exige `Idempotency-Key`) |
 | `GET` | `/contas/{numero}` | Mostra quem vai receber, antes de confirmar uma transferência |
@@ -197,7 +214,7 @@ vintem-bank/
    ./mvnw spring-boot:run      # no Windows (PowerShell/CMD): .\mvnw.cmd spring-boot:run
    ```
 
-   Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080` e o Swagger em `http://localhost:8080/swagger-ui.html`.
+   Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080/api` e o Swagger em `http://localhost:8080/api/swagger-ui.html`.
 
 ### Testes
 
@@ -206,7 +223,7 @@ cd backend
 ./mvnw test
 ```
 
-São 136 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 152 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 

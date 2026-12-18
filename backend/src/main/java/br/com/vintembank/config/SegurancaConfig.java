@@ -40,7 +40,7 @@ public class SegurancaConfig {
 				// Sem sessão no servidor: cada requisição se identifica pelo próprio token.
 				.sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(rotas -> rotas
-						.requestMatchers(HttpMethod.POST, "/auth/cadastro", "/auth/login").permitAll()
+						.requestMatchers(HttpMethod.POST, "/auth/cadastro", "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
 						.requestMatchers(ROTAS_DO_SWAGGER).permitAll()
 						.requestMatchers("/error").permitAll()
 						.anyRequest().authenticated())

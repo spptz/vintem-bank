@@ -24,6 +24,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import br.com.vintembank.controller.CookieDeSessao;
+
 /**
  * Transforma exceções em respostas HTTP, todas no formato ProblemDetail (RFC 9457):
  * { "type", "title", "status", "detail", "instance" } e, em erros de validação, "campos".
@@ -35,6 +37,12 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class TratadorDeErros extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(TratadorDeErros.class);
+
+	private final CookieDeSessao cookieDeSessao;
+
+	public TratadorDeErros(CookieDeSessao cookieDeSessao) {
+		this.cookieDeSessao = cookieDeSessao;
+	}
 
 	public record CampoInvalido(String campo, String mensagem) {
 	}
@@ -98,6 +106,20 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 	}
 
 	// ---------- 401 e 403: autenticação e permissão ----------
+
+	/** Sessão terminada: além do 401, manda apagar o cookie, para o navegador não ficar com um token inútil. */
+	@ExceptionHandler(SessaoInvalidaException.class)
+	ResponseEntity<ProblemDetail> sessaoInvalida(SessaoInvalidaException ex) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				.header(HttpHeaders.SET_COOKIE, cookieDeSessao.apagar())
+				.body(problema(HttpStatus.UNAUTHORIZED, "Sessão encerrada", ex.getMessage()));
+	}
+
+	@ExceptionHandler(RenovacaoConcorrenteException.class)
+	ResponseEntity<ProblemDetail> renovacaoConcorrente(RenovacaoConcorrenteException ex) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(problema(HttpStatus.CONFLICT, "Renovação simultânea", ex.getMessage()));
+	}
 
 	@ExceptionHandler(ContaEncerradaException.class)
 	ResponseEntity<ProblemDetail> contaEncerrada(ContaEncerradaException ex) {

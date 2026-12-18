@@ -24,8 +24,10 @@ import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.ConflitoException;
 import br.com.vintembank.exception.ContaEncerradaException;
 import br.com.vintembank.exception.LoginBloqueadoException;
+import br.com.vintembank.exception.SessaoInvalidaException;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.UsuarioRepository;
+import br.com.vintembank.service.SessaoService.Renovacao;
 import br.com.vintembank.service.TokenService.TokenGerado;
 import br.com.vintembank.util.Normalizacao;
 
@@ -44,10 +46,11 @@ public class AuthService {
 	private final TokenService tokenService;
 	private final GeradorNumeroConta geradorNumeroConta;
 	private final LoginProperties limiteDeLogin;
+	private final SessaoService sessoes;
 
 	public AuthService(UsuarioRepository usuarios, ContaRepository contas, PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager, TokenService tokenService,
-			GeradorNumeroConta geradorNumeroConta, LoginProperties limiteDeLogin) {
+			GeradorNumeroConta geradorNumeroConta, LoginProperties limiteDeLogin, SessaoService sessoes) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.passwordEncoder = passwordEncoder;
@@ -55,6 +58,7 @@ public class AuthService {
 		this.tokenService = tokenService;
 		this.geradorNumeroConta = geradorNumeroConta;
 		this.limiteDeLogin = limiteDeLogin;
+		this.sessoes = sessoes;
 	}
 
 	/**
@@ -63,7 +67,7 @@ public class AuthService {
 	 * ao mesmo tempo, o UNIQUE do banco barra o segundo e o TratadorDeErros devolve 409.
 	 */
 	@Transactional
-	public AuthResponse cadastrar(CadastroRequest pedido) {
+	public Autenticacao cadastrar(CadastroRequest pedido) {
 		String cpf = Normalizacao.somenteDigitos(pedido.cpf());
 		String email = Normalizacao.email(pedido.email());
 
@@ -79,7 +83,7 @@ public class AuthService {
 		Conta conta = contas.save(new Conta(usuario, gerarNumeroLivre()));
 
 		log.info("Novo cadastro: usuário {}, conta {}", usuario.getId(), conta.getId());
-		return responder(usuario, conta);
+		return new Autenticacao(responder(usuario, conta), sessoes.iniciar(usuario.getId()));
 	}
 
 	/**
@@ -96,7 +100,7 @@ public class AuthService {
 	 * Aqui queremos o contrário: salvar o contador e só então devolver o erro.
 	 */
 	@Transactional(noRollbackFor = { BadCredentialsException.class, LoginBloqueadoException.class })
-	public AuthResponse login(LoginRequest pedido) {
+	public Autenticacao login(LoginRequest pedido) {
 		Instant agora = Instant.now();
 		Optional<Usuario> encontrado = usuarios.travarPorIdentificador(pedido.identificador());
 
@@ -123,7 +127,29 @@ public class AuthService {
 		usuario.registrarLoginComSucesso();
 
 		log.info("Login do usuário {}", usuario.getId());
-		return responder(usuario, conta);
+		return new Autenticacao(responder(usuario, conta), sessoes.iniciar(usuario.getId()));
+	}
+
+	/**
+	 * Troca o refresh token por um par novo (token de acesso + refresh token).
+	 * Devolve também os dados do usuário e da conta: o front usa isto para restaurar a sessão
+	 * quando a página é recarregada (o token de acesso fica só na memória e se perde no F5).
+	 */
+	@Transactional(noRollbackFor = SessaoInvalidaException.class)
+	public Autenticacao renovar(String refreshToken) {
+		Renovacao renovacao = sessoes.renovar(refreshToken);
+		Usuario usuario = usuarios.findById(renovacao.usuarioId()).orElseThrow(SessaoInvalidaException::new);
+		Conta conta = contas.findByUsuarioId(usuario.getId()).orElseThrow();
+		if (conta.estaEncerrada()) {
+			sessoes.encerrar(renovacao.novoToken().valor());
+			throw new SessaoInvalidaException();
+		}
+		return new Autenticacao(responder(usuario, conta), renovacao.novoToken());
+	}
+
+	@Transactional
+	public void sair(String refreshToken) {
+		sessoes.encerrar(refreshToken);
 	}
 
 	private void registrarFalha(Usuario usuario, Instant agora) {
