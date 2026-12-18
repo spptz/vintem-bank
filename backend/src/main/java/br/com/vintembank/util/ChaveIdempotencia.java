@@ -15,6 +15,9 @@ public final class ChaveIdempotencia {
 
 	public static final String CABECALHO = "Idempotency-Key";
 
+	/** Na resposta: avisa o cliente de que ela é de uma repetição, e não de uma operação nova. */
+	public static final String CABECALHO_REPETICAO = "Idempotent-Replayed";
+
 	/** Letras, números, hífen e sublinhado; de 8 a 64 caracteres (o tamanho da coluna no banco). */
 	private static final Pattern FORMATO = Pattern.compile("^[A-Za-z0-9_-]{8,64}$");
 

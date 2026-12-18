@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.vintembank.dto.ComprovanteDepositoResponse;
 import br.com.vintembank.dto.DepositoRequest;
 import br.com.vintembank.service.DepositoService;
-import br.com.vintembank.service.DepositoService.ResultadoDeposito;
+import br.com.vintembank.service.ResultadoIdempotente;
 import br.com.vintembank.util.ChaveIdempotencia;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,9 +23,6 @@ import jakarta.validation.Valid;
 @RequestMapping("/depositos")
 @Tag(name = "Depósitos")
 public class DepositoController {
-
-	/** Avisa o cliente de que a resposta é de uma repetição, e não de um depósito novo. */
-	static final String CABECALHO_REPETICAO = "Idempotent-Replayed";
 
 	private final DepositoService depositoService;
 
@@ -47,11 +44,11 @@ public class DepositoController {
 			@RequestHeader(name = ChaveIdempotencia.CABECALHO, required = false) String chaveIdempotencia,
 			@Valid @RequestBody DepositoRequest pedido) {
 
-		ResultadoDeposito resultado = depositoService.depositar(
+		ResultadoIdempotente<ComprovanteDepositoResponse> resultado = depositoService.depositar(
 				usuarioId, pedido.valor(), ChaveIdempotencia.validar(chaveIdempotencia));
 
 		return ResponseEntity.status(HttpStatus.CREATED)
-				.header(CABECALHO_REPETICAO, String.valueOf(resultado.repetido()))
+				.header(ChaveIdempotencia.CABECALHO_REPETICAO, String.valueOf(resultado.repetido()))
 				.body(resultado.comprovante());
 	}
 

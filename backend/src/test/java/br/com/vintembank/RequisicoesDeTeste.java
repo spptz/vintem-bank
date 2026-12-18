@@ -73,4 +73,25 @@ public final class RequisicoesDeTeste {
 		return mvc.perform(requisicao);
 	}
 
+	/**
+	 * @param chave        Idempotency-Key; null para não enviar o cabeçalho
+	 * @param contaDestino número da conta, por exemplo "482913-1"
+	 * @param valor        o valor como aparece no JSON, por exemplo "250.00"
+	 */
+	public static ResultActions transferir(MockMvc mvc, Sessao sessao, String chave, String contaDestino,
+			String valor) throws Exception {
+		MockHttpServletRequestBuilder requisicao = post("/transferencias")
+				.header(HttpHeaders.AUTHORIZATION, sessao.bearer())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"contaDestino\": \"" + contaDestino + "\", \"valor\": " + valor + " }");
+		if (chave != null) {
+			requisicao.header("Idempotency-Key", chave);
+		}
+		return mvc.perform(requisicao);
+	}
+
+	public static ResultActions buscarDestinatario(MockMvc mvc, Sessao sessao, String numero) throws Exception {
+		return mvc.perform(get("/contas/" + numero).header(HttpHeaders.AUTHORIZATION, sessao.bearer()));
+	}
+
 }

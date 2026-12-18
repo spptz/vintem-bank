@@ -43,7 +43,7 @@ public class GeradorNumeroConta {
 	 * Módulo 11: multiplica cada dígito, da direita para a esquerda, pelos pesos 2, 3, 4...
 	 * O dígito é 11 menos o resto da soma por 11. Se der 10 ou 11, vira 0.
 	 */
-	static int calcularDigitoVerificador(String digitos) {
+	public static int calcularDigitoVerificador(String digitos) {
 		int soma = 0;
 		int peso = 2;
 		for (int i = digitos.length() - 1; i >= 0; i--) {

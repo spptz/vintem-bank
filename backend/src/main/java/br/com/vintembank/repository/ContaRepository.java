@@ -25,4 +25,20 @@ public interface ContaRepository extends JpaRepository<Conta, Long> {
 	@Query("select c from Conta c where c.usuario.id = :usuarioId")
 	Optional<Conta> travarPorUsuarioId(@Param("usuarioId") Long usuarioId);
 
+	/** Trava uma conta pelo id. Na transferência, as duas contas são travadas em ordem crescente de id. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from Conta c where c.id = :id")
+	Optional<Conta> travarPorId(@Param("id") Long id);
+
+	/** Só o id, sem travar: usado para descobrir em que ordem travar as contas. */
+	@Query("select c.id from Conta c where c.usuario.id = :usuarioId")
+	Optional<Long> idPorUsuario(@Param("usuarioId") Long usuarioId);
+
+	@Query("select c.id from Conta c where c.numero = :numero")
+	Optional<Long> idPorNumero(@Param("numero") String numero);
+
+	/** A conta com o titular já carregado ("join fetch"): uma consulta só, em vez de duas. */
+	@Query("select c from Conta c join fetch c.usuario where c.numero = :numero")
+	Optional<Conta> buscarComTitular(@Param("numero") String numero);
+
 }

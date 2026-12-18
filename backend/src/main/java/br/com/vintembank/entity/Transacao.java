@@ -76,12 +76,25 @@ public class Transacao {
 		return new Transacao(TipoTransacao.DEPOSITO, valor, null, destino, dataHora, chaveIdempotencia);
 	}
 
+	public static Transacao transferencia(Conta origem, Conta destino, BigDecimal valor, Instant dataHora,
+			String chaveIdempotencia) {
+		return new Transacao(TipoTransacao.TRANSFERENCIA, valor, origem, destino, dataHora, chaveIdempotencia);
+	}
+
 	/**
 	 * Para a idempotência: diz se esta transação é o mesmo depósito que está sendo pedido de novo.
 	 * compareTo, e não equals, porque para BigDecimal 150.0 e 150.00 não são "equals".
 	 */
 	public boolean ehOMesmoDeposito(Conta destino, BigDecimal valor) {
 		return tipo == TipoTransacao.DEPOSITO
+				&& Objects.equals(contaDestino.getId(), destino.getId())
+				&& this.valor.compareTo(valor) == 0;
+	}
+
+	/** Para a idempotência: mesma origem, mesmo destino e mesmo valor. */
+	public boolean ehAMesmaTransferencia(Conta origem, Conta destino, BigDecimal valor) {
+		return tipo == TipoTransacao.TRANSFERENCIA
+				&& Objects.equals(contaOrigem.getId(), origem.getId())
 				&& Objects.equals(contaDestino.getId(), destino.getId())
 				&& this.valor.compareTo(valor) == 0;
 	}

@@ -49,6 +49,13 @@ vintem:
   deposito:
     # Maior valor aceito num único depósito simulado.
     valor-maximo: 10000.00
+  transferencia:
+    # Das 20h às 6h (horário de Brasília), a soma das transferências enviadas
+    # na mesma noite não pode passar de R$ 10.000,00. Durante o dia, só o saldo limita.
+    limite-noturno: 10000.00
+    hora-de-inicio-da-noite: 20
+    hora-de-fim-da-noite: 6
+    fuso-horario: America/Sao_Paulo
 
 springdoc:
   swagger-ui:

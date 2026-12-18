@@ -6,6 +6,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.util.Dinheiro;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -76,15 +77,8 @@ public class Conta {
 	}
 
 	// ---------- regras de movimentação ----------
-
-	/** Soma um valor ao saldo. Só funciona com a conta ATIVA. */
-	public void creditar(BigDecimal valor) {
-		garantirQuePodeMovimentar();
-		if (valor == null || valor.signum() <= 0) {
-			throw new IllegalArgumentException("O valor do crédito precisa ser positivo.");
-		}
-		saldo = saldo.add(valor);
-	}
+	// Os services chamam primeiro as verificações (garantir...), que dão mensagens claras ao usuário.
+	// creditar e debitar conferem de novo, como última defesa contra um bug que pule a verificação.
 
 	/** Conta BLOQUEADA ainda pode ser consultada, mas não movimenta dinheiro. ENCERRADA, nada. */
 	public void garantirQuePodeMovimentar() {
@@ -95,6 +89,43 @@ public class Conta {
 		case BLOQUEADA -> throw new RegraDeNegocioException(
 				"Sua conta está bloqueada. Depósitos e transferências estão suspensos.");
 		case ENCERRADA -> throw new RegraDeNegocioException("Esta conta foi encerrada.");
+		}
+	}
+
+	/** Para a conta de destino: não diz o motivo, para não expor a situação da conta de outra pessoa. */
+	public void garantirQuePodeReceber() {
+		if (status != StatusConta.ATIVA) {
+			throw new RegraDeNegocioException("A conta de destino não pode receber transferências no momento.");
+		}
+	}
+
+	public void garantirSaldoSuficiente(BigDecimal valor) {
+		if (saldo.compareTo(valor) < 0) {
+			throw new RegraDeNegocioException("Saldo insuficiente. Seu saldo disponível é " + Dinheiro.formatar(saldo) + ".");
+		}
+	}
+
+	/** Soma um valor ao saldo. */
+	public void creditar(BigDecimal valor) {
+		exigirAtivaEValorPositivo(valor);
+		saldo = saldo.add(valor);
+	}
+
+	/** Tira um valor do saldo. O saldo nunca fica negativo (e o CHECK do banco garante isso também). */
+	public void debitar(BigDecimal valor) {
+		exigirAtivaEValorPositivo(valor);
+		if (saldo.compareTo(valor) < 0) {
+			throw new IllegalStateException("Débito maior que o saldo na conta " + id + ".");
+		}
+		saldo = saldo.subtract(valor);
+	}
+
+	private void exigirAtivaEValorPositivo(BigDecimal valor) {
+		if (status != StatusConta.ATIVA) {
+			throw new IllegalStateException("Movimentação em conta não ativa: " + id + ".");
+		}
+		if (valor == null || valor.signum() <= 0) {
+			throw new IllegalArgumentException("O valor precisa ser positivo.");
 		}
 	}
 

@@ -65,6 +65,14 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 				.body(problema(HttpStatus.BAD_REQUEST, "Requisição inválida", ex.getMessage()));
 	}
 
+	// ---------- 404: não encontrado ----------
+
+	@ExceptionHandler(RecursoNaoEncontradoException.class)
+	ResponseEntity<ProblemDetail> naoEncontrado(RecursoNaoEncontradoException ex) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(problema(HttpStatus.NOT_FOUND, "Não encontrado", ex.getMessage()));
+	}
+
 	// ---------- 422: regra de negócio ----------
 
 	@ExceptionHandler(RegraDeNegocioException.class)

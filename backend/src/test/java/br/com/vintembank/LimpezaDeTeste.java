@@ -1,11 +1,14 @@
 package br.com.vintembank;
 
+import java.util.Collections;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Testes de concorrência não podem ser @Transactional (cada requisição precisa da sua própria
  * transação, como em produção), então o que eles criam fica no banco. Esta classe apaga tudo
- * de um usuário de teste, na ordem que as chaves estrangeiras exigem.
+ * de usuários de teste, na ordem que as chaves estrangeiras exigem:
+ * lançamentos → transações → contas → usuários.
  *
  * É a única exceção à regra "transações e lançamentos nunca são apagados": vale só para os testes.
  */
@@ -15,18 +18,28 @@ public final class LimpezaDeTeste {
 	}
 
 	public static void apagarUsuario(JdbcTemplate jdbc, String email) {
+		apagarUsuarios(jdbc, email);
+	}
+
+	/** Apaga juntos usuários que trocaram transferências entre si. */
+	public static void apagarUsuarios(JdbcTemplate jdbc, String... emails) {
+		String marcadores = String.join(", ", Collections.nCopies(emails.length, "?"));
+		Object[] parametros = emails;
+
 		jdbc.update("""
 				DELETE l FROM lancamento l
-				JOIN conta c ON c.id = l.conta_id
+				JOIN transacao t ON t.id = l.transacao_id
+				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
 				JOIN usuario u ON u.id = c.usuario_id
-				WHERE u.email = ?""", email);
+				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
 		jdbc.update("""
 				DELETE t FROM transacao t
-				JOIN conta c ON c.id = t.conta_destino_id
+				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
 				JOIN usuario u ON u.id = c.usuario_id
-				WHERE u.email = ?""", email);
-		jdbc.update("DELETE c FROM conta c JOIN usuario u ON u.id = c.usuario_id WHERE u.email = ?", email);
-		jdbc.update("DELETE FROM usuario WHERE email = ?", email);
+				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
+		jdbc.update("DELETE c FROM conta c JOIN usuario u ON u.id = c.usuario_id WHERE u.email IN (%s)"
+				.formatted(marcadores), parametros);
+		jdbc.update("DELETE FROM usuario WHERE email IN (%s)".formatted(marcadores), parametros);
 	}
 
 }

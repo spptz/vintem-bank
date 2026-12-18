@@ -4,6 +4,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.vintembank.dto.ContaResponse;
+import br.com.vintembank.dto.TitularResponse;
+import br.com.vintembank.entity.Conta;
+import br.com.vintembank.exception.RecursoNaoEncontradoException;
+import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.exception.RequisicaoInvalidaException;
 import br.com.vintembank.repository.ContaRepository;
 
 @Service
@@ -21,6 +26,26 @@ public class ContaService {
 		return contas.findByUsuarioId(usuarioId)
 				.map(ContaResponse::de)
 				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
+	}
+
+	/**
+	 * A tela "para quem você está enviando": mostra o titular antes da confirmação, como no Pix,
+	 * para o usuário perceber se digitou a conta errada.
+	 *
+	 * Só devolve dados de contas que podem receber. Para as outras, não mostra nome nem CPF.
+	 */
+	@Transactional(readOnly = true)
+	public TitularResponse buscarDestinatario(Long usuarioId, String numero) {
+		if (!GeradorNumeroConta.ehValido(numero)) {
+			throw new RequisicaoInvalidaException("Número de conta inválido. Confira os dígitos (formato 000000-0).");
+		}
+		Conta conta = contas.buscarComTitular(numero)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("Conta não encontrada."));
+		if (conta.getUsuario().getId().equals(usuarioId)) {
+			throw new RegraDeNegocioException("Esta é a sua própria conta. Informe a conta de quem vai receber.");
+		}
+		conta.garantirQuePodeReceber();
+		return TitularResponse.de(conta);
 	}
 
 }

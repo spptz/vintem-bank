@@ -27,7 +27,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Limite de tentativas de login: 5 senhas erradas bloqueiam por 15 minutos
 - [x] Consulta de saldo
 - [x] Depósito simulado (até R$ 10.000,00 por vez)
-- [ ] Transferência entre contas
+- [x] Transferência entre contas, com confirmação do destinatário e limite noturno
 - [ ] Extrato com filtro por período e paginação
 
 ### Próximas versões
@@ -43,7 +43,11 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 - **Dinheiro sem `double`:** os valores usam `BigDecimal` no Java e `DECIMAL(19,2)` no MySQL, para evitar erros de arredondamento.
 - **Transferência atômica:** débito, crédito e registro acontecem na mesma transação do banco. Se uma parte falha, tudo é desfeito.
-- **Controle de concorrência:** as duas contas são travadas antes da operação, sempre na mesma ordem, para proteger o saldo e reduzir o risco de deadlock.
+- **Controle de concorrência:** as duas contas são travadas (`SELECT ... FOR UPDATE`) antes da operação, sempre em ordem crescente de id. Assim, transferências simultâneas na mesma conta passam uma de cada vez, e "Maria → João" ao mesmo tempo que "João → Maria" não gera deadlock. Os testes disparam 30 transferências simultâneas com saldo para só 10 (exatamente 10 passam, o saldo não fica negativo e a soma das contas não muda) e 40 idas e voltas ao mesmo tempo (nenhum erro). Tirando a ordenação de propósito, o teste de ida e volta falha com deadlock.
+- **Atomicidade testada de verdade:** um teste faz o banco falhar de propósito ao gravar o crédito, depois do débito já feito. Nada sobra: nem débito, nem transação, nem lançamento.
+- **Limite noturno:** das 20h às 6h (horário de Brasília), a soma das transferências enviadas na mesma noite é limitada a R$ 10.000,00. Somar, e não limitar cada transferência, é o que protege de fato (várias transferências de R$ 9.999,99 contornariam um teto por operação). A hora vem de um `Clock` injetável, então os testes simulam 23h ou 2h da manhã a qualquer hora do dia.
+- **Confirmação do destinatário:** antes de transferir, `GET /contas/{numero}` mostra nome, CPF mascarado, instituição, agência e conta, como a tela do Pix. Contas que não podem receber não têm os dados expostos.
+- **Comprovante sem saldo:** como num banco de verdade, o comprovante mostra os dados das duas partes, mas não o saldo de ninguém, porque é feito para ser compartilhado.
 - **Idempotência:** cada operação leva uma chave única no cabeçalho `Idempotency-Key` (o padrão usado por Stripe e Adyen). Repetir a requisição devolve o comprovante original, com o cabeçalho `Idempotent-Replayed: true`, sem cobrar de novo; a mesma chave com outros dados devolve 409. Repetições simultâneas também são seguras: a conta fica travada e a segunda espera a primeira.
 - **Histórico imutável:** transações e lançamentos nunca são editados nem apagados. As entidades usam `@Immutable` e os repositórios deles só têm `save` e `find`: código que tente apagar um lançamento nem compila.
 - **Status da conta:** conta `BLOQUEADA` faz login e consulta, mas não movimenta dinheiro; conta `ENCERRADA` não faz login.
@@ -113,7 +117,8 @@ Documentação interativa (Swagger): `http://localhost:8080/swagger-ui.html`
 | `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token; bloqueia após 5 erros ✅ |
 | `GET` | `/conta` | Mostra o número, o saldo e o status da conta ✅ |
 | `POST` | `/depositos` | Faz um depósito simulado (exige `Idempotency-Key`) ✅ |
-| `POST` | `/transferencias` | Transfere para outra conta |
+| `GET` | `/contas/{numero}` | Mostra quem vai receber, antes de confirmar ✅ |
+| `POST` | `/transferencias` | Transfere para outra conta (exige `Idempotency-Key`) ✅ |
 | `GET` | `/extrato` | Lista os lançamentos, com filtro por período |
 
 ## Estrutura planejada
@@ -174,7 +179,7 @@ Os testes usam Testcontainers: cada execução sobe um MySQL descartável no Doc
 - [x] Cadastro, login e JWT
 - [x] Limite de tentativas de login (etapa 2.1)
 - [x] Depósito e saldo
-- [ ] Transferência, com testes de concorrência
+- [x] Transferência, com testes de concorrência
 - [ ] Extrato
 - [ ] Front-end: login e tela inicial, com refresh token com rotação
 - [ ] Front-end: extrato e transferência

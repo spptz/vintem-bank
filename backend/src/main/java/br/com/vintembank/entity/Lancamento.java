@@ -73,6 +73,11 @@ public class Lancamento {
 		return new Lancamento(transacao, conta, TipoLancamento.CREDITO, valor);
 	}
 
+	/** Registra um débito. Chame depois de debitar a conta: o saldo atual dela vira o "saldo após". */
+	public static Lancamento debito(Transacao transacao, Conta conta, BigDecimal valor) {
+		return new Lancamento(transacao, conta, TipoLancamento.DEBITO, valor);
+	}
+
 	public Long getId() {
 		return id;
 	}
