@@ -1,0 +1,30 @@
+package br.com.vintembank.service;
+
+import java.util.Locale;
+
+/** Deixa CPF e e-mail sempre no mesmo formato antes de salvar ou buscar no banco. */
+public final class Normalizacao {
+
+	private Normalizacao() {
+	}
+
+	/** "529.982.247-25" vira "52998224725". */
+	public static String somenteDigitos(String texto) {
+		return texto == null ? "" : texto.replaceAll("\\D", "");
+	}
+
+	/** " Maria@Exemplo.COM " vira "maria@exemplo.com". */
+	public static String email(String email) {
+		return email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+	}
+
+	/** "52998224725" vira "***.982.247-**". Mostra só o miolo, como nos comprovantes de banco. */
+	public static String mascararCpf(String cpf) {
+		String digitos = somenteDigitos(cpf);
+		if (digitos.length() != 11) {
+			return "***.***.***-**";
+		}
+		return "***." + digitos.substring(3, 6) + "." + digitos.substring(6, 9) + "-**";
+	}
+
+}

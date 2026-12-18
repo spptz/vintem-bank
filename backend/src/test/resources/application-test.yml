@@ -1,0 +1,4 @@
+# Valores usados só nos testes. O banco vem do Testcontainers (@ServiceConnection).
+vintem:
+  jwt:
+    segredo: segredo-usado-apenas-nos-testes-automatizados-0123456789

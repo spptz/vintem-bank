@@ -22,8 +22,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 ### Primeira versão
 
-- [ ] Cadastro de usuário, com conta criada automaticamente
-- [ ] Login com JWT
+- [x] Cadastro de usuário, com conta criada automaticamente
+- [x] Login com JWT (por e-mail ou CPF)
 - [ ] Consulta de saldo
 - [ ] Depósito simulado
 - [ ] Transferência entre contas
@@ -46,6 +46,10 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Idempotência:** cada operação leva uma chave única. Repetir a mesma requisição não cobra duas vezes.
 - **Histórico imutável:** transações e lançamentos nunca são editados nem apagados.
 - **Conta de origem segura:** ela vem sempre do usuário autenticado, nunca do corpo da requisição.
+- **JWT sem dados pessoais:** o token leva só o id do usuário e vale 30 minutos. O conteúdo de um JWT pode ser lido por qualquer um; a assinatura só impede que seja alterado.
+- **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
+- **Número de conta com dígito verificador:** seis dígitos aleatórios e um dígito calculado por módulo 11 (ex.: `482913-1`), que pega erros de digitação.
+- **Erros padronizados:** todas as respostas de erro seguem o formato `ProblemDetail` (RFC 9457), com mensagens em português.
 
 ## Modelo de dados
 
@@ -92,12 +96,14 @@ erDiagram
 
 Uma transferência gera uma transação e dois lançamentos: um débito na origem e um crédito no destino.
 
-## API planejada
+## API
+
+Documentação interativa (Swagger): `http://localhost:8080/swagger-ui.html`
 
 | Método | Rota | Descrição |
 |---|---|---|
-| `POST` | `/auth/cadastro` | Cria o usuário e a conta |
-| `POST` | `/auth/login` | Autentica e devolve o token |
+| `POST` | `/auth/cadastro` | Cria o usuário e a conta, e devolve o token ✅ |
+| `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token ✅ |
 | `GET` | `/conta` | Mostra os dados e o saldo da conta |
 | `POST` | `/depositos` | Faz um depósito simulado |
 | `POST` | `/transferencias` | Transfere para outra conta |
@@ -117,17 +123,19 @@ vintem-bank/
 
 ### Pré-requisitos
 
-- Java 25 (LTS)
+- Java 21
 - Docker Desktop (com a virtualização ligada na BIOS)
 - Não precisa instalar o Maven: o projeto usa o Maven Wrapper (`mvnw`), que baixa a versão certa sozinho.
 
 ### Passo a passo
 
-1. Copie o arquivo de variáveis e troque as senhas:
+1. Copie o arquivo de variáveis e troque as senhas e o `JWT_SECRET`:
 
    ```bash
    cp .env.example .env
    ```
+
+   Para gerar um `JWT_SECRET` aleatório (Git Bash): `openssl rand -base64 48`
 
 2. Suba o MySQL:
 
@@ -142,7 +150,7 @@ vintem-bank/
    ./mvnw spring-boot:run      # no Windows (PowerShell/CMD): .\mvnw.cmd spring-boot:run
    ```
 
-   Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080`.
+   Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080` e o Swagger em `http://localhost:8080/swagger-ui.html`.
 
 ### Testes
 
@@ -155,8 +163,8 @@ Os testes usam Testcontainers: cada execução sobe um MySQL descartável no Doc
 
 ## Etapas
 
-- [ ] Estrutura do projeto, Docker Compose e migrations
-- [ ] Cadastro, login e JWT
+- [x] Estrutura do projeto, Docker Compose e migrations
+- [x] Cadastro, login e JWT
 - [ ] Depósito e saldo
 - [ ] Transferência, com testes de concorrência
 - [ ] Extrato

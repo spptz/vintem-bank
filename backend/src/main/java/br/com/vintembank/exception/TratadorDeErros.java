@@ -1,0 +1,127 @@
+package br.com.vintembank.exception;
+
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+/**
+ * Transforma exceções em respostas HTTP, todas no formato ProblemDetail (RFC 9457):
+ * { "type", "title", "status", "detail", "instance" } e, em erros de validação, "campos".
+ *
+ * Herdamos de ResponseEntityExceptionHandler para que os erros que o próprio Spring MVC lança
+ * (rota inexistente, método HTTP errado etc.) também saiam nesse formato.
+ */
+@RestControllerAdvice
+public class TratadorDeErros extends ResponseEntityExceptionHandler {
+
+	private static final Logger log = LoggerFactory.getLogger(TratadorDeErros.class);
+
+	public record CampoInvalido(String campo, String mensagem) {
+	}
+
+	// ---------- 400: dados de entrada ----------
+
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		List<CampoInvalido> campos = ex.getBindingResult().getFieldErrors().stream()
+				.map(erro -> new CampoInvalido(erro.getField(), erro.getDefaultMessage()))
+				.toList();
+
+		ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Dados inválidos",
+				"Um ou mais campos estão inválidos. Confira a lista em \"campos\".");
+		problema.setProperty("campos", campos);
+		return ResponseEntity.badRequest().body(problema);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Corpo da requisição inválido",
+				"O JSON enviado está malformado ou tem algum campo com o tipo errado.");
+		return ResponseEntity.badRequest().body(problema);
+	}
+
+	// ---------- 401 e 403: autenticação e permissão ----------
+
+	@ExceptionHandler(BadCredentialsException.class)
+	ResponseEntity<ProblemDetail> credenciaisInvalidas(BadCredentialsException ex) {
+		// A mesma mensagem para "usuário não existe" e "senha errada", para não revelar quem tem cadastro.
+		ProblemDetail problema = problema(HttpStatus.UNAUTHORIZED, "Credenciais inválidas",
+				"E-mail/CPF ou senha incorretos.");
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problema);
+	}
+
+	@ExceptionHandler(AuthenticationException.class)
+	ResponseEntity<ProblemDetail> naoAutenticado(AuthenticationException ex) {
+		boolean tokenInvalido = ex instanceof InvalidBearerTokenException;
+		String detalhe = tokenInvalido
+				? "O token é inválido ou expirou. Faça login novamente."
+				: "É preciso fazer login para acessar este recurso.";
+
+		ProblemDetail problema = problema(HttpStatus.UNAUTHORIZED, "Não autenticado", detalhe);
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				// Cabeçalho exigido pelo padrão do Bearer Token (RFC 6750).
+				.header(HttpHeaders.WWW_AUTHENTICATE, tokenInvalido ? "Bearer error=\"invalid_token\"" : "Bearer")
+				.body(problema);
+	}
+
+	@ExceptionHandler(AccessDeniedException.class)
+	ResponseEntity<ProblemDetail> acessoNegado(AccessDeniedException ex) {
+		ProblemDetail problema = problema(HttpStatus.FORBIDDEN, "Acesso negado",
+				"Você não tem permissão para acessar este recurso.");
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problema);
+	}
+
+	// ---------- 409: conflitos ----------
+
+	@ExceptionHandler(ConflitoException.class)
+	ResponseEntity<ProblemDetail> conflito(ConflitoException ex) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(problema(HttpStatus.CONFLICT, "Conflito", ex.getMessage()));
+	}
+
+	/** Quando duas requisições disputam o mesmo dado único (por exemplo, o mesmo CPF ao mesmo tempo). */
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	ResponseEntity<ProblemDetail> violacaoDeIntegridade(DataIntegrityViolationException ex) {
+		log.warn("Violação de integridade no banco: {}", ex.getMostSpecificCause().getClass().getSimpleName());
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(problema(HttpStatus.CONFLICT, "Conflito",
+						"Os dados enviados conflitam com um registro existente. Tente novamente."));
+	}
+
+	// ---------- 500: qualquer outra coisa ----------
+
+	@ExceptionHandler(Exception.class)
+	ResponseEntity<ProblemDetail> erroInesperado(Exception ex) {
+		// O detalhe técnico fica só no log do servidor. O cliente recebe uma mensagem genérica.
+		log.error("Erro inesperado", ex);
+		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+				.body(problema(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno",
+						"Algo deu errado do nosso lado. Tente novamente em instantes."));
+	}
+
+	private static ProblemDetail problema(HttpStatus status, String titulo, String detalhe) {
+		ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalhe);
+		problema.setTitle(titulo);
+		return problema;
+	}
+
+}

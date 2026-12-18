@@ -28,5 +28,21 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  mvc:
+    # Erros do próprio Spring MVC também saem no formato ProblemDetail (RFC 9457).
+    problemdetails:
+      enabled: true
+
 server:
   port: ${PORT:8080}
+
+vintem:
+  jwt:
+    # Vazio de propósito: sem JWT_SECRET, a API não sobe e explica o motivo.
+    segredo: ${JWT_SECRET:}
+    expiracao: ${JWT_EXPIRACAO:30m}
+    emissor: vintem-bank
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
