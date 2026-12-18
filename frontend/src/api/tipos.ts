@@ -67,6 +67,37 @@ export interface ExtratoResponse {
   periodo: { inicio: string; fim: string }
 }
 
+/** Dados de um titular, como aparecem no comprovante e na busca de destinatário. */
+export interface Titular {
+  nome: string
+  cpfMascarado: string
+  instituicao: string
+  agencia: string
+  conta: string
+}
+
+export interface ComprovanteDeposito {
+  tipo: 'DEPOSITO'
+  transacaoId: number
+  valor: number
+  /** Número da conta que recebeu. */
+  conta: string
+  saldoApos?: number
+  dataHora: string
+}
+
+export interface ComprovanteTransferencia {
+  tipo: 'TRANSFERENCIA'
+  transacaoId: number
+  valor: number
+  dataHora: string
+  origem: Titular
+  destino: Titular
+}
+
+/** GET /transacoes/{id}: o campo `tipo` diz qual dos dois formatos chegou. */
+export type Comprovante = ComprovanteDeposito | ComprovanteTransferencia
+
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */
 export interface Problema {
   type?: string

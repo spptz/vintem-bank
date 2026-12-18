@@ -1,21 +1,14 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { Conta, ExtratoResponse, ItemDoExtrato } from '../api/tipos'
+import type { Conta, ExtratoResponse } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
-import {
-  IconeEntrada,
-  IconeExtrato,
-  IconeOlho,
-  IconeOlhoFechado,
-  IconeSaida,
-  IconeSair,
-  IconeTransferir,
-} from '../components/Icones'
+import { IconeExtrato, IconeOlho, IconeOlhoFechado, IconeSair, IconeTransferir } from '../components/Icones'
+import { LinhaDeLancamento } from '../components/LinhaDeLancamento'
 import { Logo } from '../components/Logo'
 import { useDados } from '../hooks/useDados'
 import { useSaldoOculto } from '../hooks/useSaldoOculto'
-import { diaEmBrasilia, formatarDataHora, formatarMoeda, formatarMovimento, saudacao, umAnoAntes } from '../util/formato'
+import { diaEmBrasilia, formatarDataHora, formatarMoeda, saudacao, umAnoAntes } from '../util/formato'
 
 const QUANTOS_LANCAMENTOS = 5
 const OCULTO = 'R$ ••••••'
@@ -141,7 +134,12 @@ export function Inicio() {
         ) : extrato.dados ? (
           <ul className="divide-y divide-borda px-5 pb-2">
             {extrato.dados.itens.map((item) => (
-              <LinhaDeLancamento key={item.lancamentoId} item={item} oculto={saldoOculto} />
+              <LinhaDeLancamento
+                key={item.lancamentoId}
+                item={item}
+                detalhe={formatarDataHora(item.dataHora)}
+                oculto={saldoOculto}
+              />
             ))}
           </ul>
         ) : null}
@@ -159,28 +157,6 @@ function Atalho({ para, icone, rotulo }: { para: string; icone: ReactNode; rotul
       <span className="grid size-10 place-items-center rounded-full bg-azul-claro text-azul">{icone}</span>
       <span className="font-semibold">{rotulo}</span>
     </Link>
-  )
-}
-
-function LinhaDeLancamento({ item, oculto }: { item: ItemDoExtrato; oculto: boolean }) {
-  const entrada = item.tipo === 'CREDITO'
-  return (
-    <li className="flex items-center gap-3 py-3.5">
-      <span
-        className={`grid size-10 shrink-0 place-items-center rounded-full ${
-          entrada ? 'bg-verde/10 text-verde' : 'bg-fundo text-tinta-suave'
-        }`}
-      >
-        {entrada ? <IconeEntrada /> : <IconeSaida />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{item.descricao}</p>
-        <p className="text-sm text-tinta-suave">{formatarDataHora(item.dataHora)}</p>
-      </div>
-      <p className={`shrink-0 font-semibold tabular-nums ${entrada ? 'text-verde' : 'text-tinta'}`}>
-        {oculto ? '••••' : formatarMovimento(item.valor, entrada)}
-      </p>
-    </li>
   )
 }
 

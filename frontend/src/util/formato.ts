@@ -37,6 +37,47 @@ export function formatarDataHora(iso: string, agora: Date = new Date()): string 
   return `${rotulo}, ${hora.format(data)}`
 }
 
+/** "14:32", no horário de Brasília. */
+export function formatarHora(iso: string): string {
+  return hora.format(new Date(iso))
+}
+
+const completa = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, dateStyle: 'long', timeStyle: 'short' })
+
+/** "18 de dezembro de 2026 às 14:32", para comprovantes. */
+export function formatarDataHoraCompleta(iso: string): string {
+  return completa.format(new Date(iso))
+}
+
+// --- Datas sem hora (AAAA-MM-DD), como o filtro do extrato usa ---
+
+const doDia = (dia: string) => {
+  const [a, m, d] = dia.split('-').map(Number)
+  return new Date(Date.UTC(a, m - 1, d))
+}
+const diaLongo = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long' })
+const diaLongoComAno = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })
+const diaAbreviado = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+
+/** "2026-12-18" + 3 -> "2026-12-21" (aceita negativos). */
+export function somarDias(dia: string, dias: number): string {
+  const data = doDia(dia)
+  data.setUTCDate(data.getUTCDate() + dias)
+  return data.toISOString().slice(0, 10)
+}
+
+/** Título de um grupo do extrato: "Hoje", "Ontem", "12 de dezembro" ou "12 de dezembro de 2025". */
+export function formatarDia(dia: string, hoje: string = diaEmBrasilia()): string {
+  if (dia === hoje) return 'Hoje'
+  if (dia === somarDias(hoje, -1)) return 'Ontem'
+  return (dia.slice(0, 4) === hoje.slice(0, 4) ? diaLongo : diaLongoComAno).format(doDia(dia))
+}
+
+/** "18 de nov." — curto, para resumir um período. */
+export function formatarDiaCurto(dia: string): string {
+  return diaAbreviado.format(doDia(dia))
+}
+
 const horaDoDia = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: 'numeric', hourCycle: 'h23' })
 
 /**
