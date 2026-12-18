@@ -42,6 +42,10 @@ vintem:
     segredo: ${JWT_SECRET:}
     expiracao: ${JWT_EXPIRACAO:30m}
     emissor: vintem-bank
+  login:
+    # Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
+    tentativas-maximas: 5
+    tempo-de-bloqueio: 15m
 
 springdoc:
   swagger-ui:

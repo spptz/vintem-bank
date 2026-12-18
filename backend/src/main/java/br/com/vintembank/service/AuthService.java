@@ -1,14 +1,19 @@
 package br.com.vintembank.service;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.vintembank.config.LoginProperties;
 import br.com.vintembank.dto.AuthResponse;
 import br.com.vintembank.dto.CadastroRequest;
 import br.com.vintembank.dto.ContaResponse;
@@ -17,9 +22,11 @@ import br.com.vintembank.dto.UsuarioResponse;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.ConflitoException;
+import br.com.vintembank.exception.LoginBloqueadoException;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.UsuarioRepository;
 import br.com.vintembank.service.TokenService.TokenGerado;
+import br.com.vintembank.util.Normalizacao;
 
 @Service
 public class AuthService {
@@ -35,16 +42,18 @@ public class AuthService {
 	private final AuthenticationManager authenticationManager;
 	private final TokenService tokenService;
 	private final GeradorNumeroConta geradorNumeroConta;
+	private final LoginProperties limiteDeLogin;
 
 	public AuthService(UsuarioRepository usuarios, ContaRepository contas, PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager, TokenService tokenService,
-			GeradorNumeroConta geradorNumeroConta) {
+			GeradorNumeroConta geradorNumeroConta, LoginProperties limiteDeLogin) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.tokenService = tokenService;
 		this.geradorNumeroConta = geradorNumeroConta;
+		this.limiteDeLogin = limiteDeLogin;
 	}
 
 	/**
@@ -73,21 +82,52 @@ public class AuthService {
 	}
 
 	/**
-	 * O AuthenticationManager busca o usuário (UsuarioDetailsService) e compara a senha com o hash.
-	 * Se o usuário não existe ou a senha está errada, ele lança BadCredentialsException nos dois casos,
-	 * e ainda gasta o mesmo tempo, para ninguém descobrir pelo tempo de resposta quem tem cadastro.
+	 * Login com limite de tentativas.
+	 *
+	 * 1. Trava a linha do usuário (SELECT ... FOR UPDATE). Tentativas simultâneas para o mesmo usuário
+	 *    passam uma de cada vez, então ninguém consegue disparar 100 senhas antes de o contador subir.
+	 * 2. Se o login está bloqueado, recusa sem nem conferir a senha.
+	 * 3. O AuthenticationManager confere a senha. Usuário inexistente e senha errada dão a mesma
+	 *    BadCredentialsException, no mesmo tempo, para ninguém descobrir quem tem cadastro.
+	 * 4. Senha errada soma 1 no contador; ao atingir o limite, bloqueia. Senha certa zera o contador.
+	 *
+	 * noRollbackFor: por padrão, uma exceção desfaz a transação, e o +1 no contador se perderia.
+	 * Aqui queremos o contrário: salvar o contador e só então devolver o erro.
 	 */
-	@Transactional(readOnly = true)
+	@Transactional(noRollbackFor = { BadCredentialsException.class, LoginBloqueadoException.class })
 	public AuthResponse login(LoginRequest pedido) {
-		Authentication autenticacao = authenticationManager.authenticate(
-				UsernamePasswordAuthenticationToken.unauthenticated(pedido.identificador(), pedido.senha()));
+		Instant agora = Instant.now();
+		Optional<Usuario> encontrado = usuarios.travarPorIdentificador(pedido.identificador());
 
-		Long usuarioId = Long.valueOf(autenticacao.getName());
-		Usuario usuario = usuarios.findById(usuarioId).orElseThrow();
-		Conta conta = contas.findByUsuarioId(usuarioId).orElseThrow();
+		if (encontrado.isPresent() && encontrado.get().loginBloqueado(agora)) {
+			throw new LoginBloqueadoException(Duration.between(agora, encontrado.get().getBloqueadoAte()));
+		}
 
-		log.info("Login do usuário {}", usuarioId);
+		try {
+			authenticationManager.authenticate(
+					UsernamePasswordAuthenticationToken.unauthenticated(pedido.identificador(), pedido.senha()));
+		} catch (BadCredentialsException senhaErrada) {
+			encontrado.ifPresent(usuario -> registrarFalha(usuario, agora));
+			throw senhaErrada;
+		}
+
+		// Se a autenticação passou, o usuário existe e já está travado nesta transação.
+		Usuario usuario = encontrado.orElseThrow();
+		usuario.registrarLoginComSucesso();
+		Conta conta = contas.findByUsuarioId(usuario.getId()).orElseThrow();
+
+		log.info("Login do usuário {}", usuario.getId());
 		return responder(usuario, conta);
+	}
+
+	private void registrarFalha(Usuario usuario, Instant agora) {
+		boolean bloqueou = usuario.registrarFalhaDeLogin(agora,
+				limiteDeLogin.tentativasMaximas(), limiteDeLogin.tempoDeBloqueio());
+		if (bloqueou) {
+			log.warn("Login do usuário {} bloqueado por {} após {} senhas erradas", usuario.getId(),
+					limiteDeLogin.tempoDeBloqueio(), limiteDeLogin.tentativasMaximas());
+			throw new LoginBloqueadoException(limiteDeLogin.tempoDeBloqueio());
+		}
 	}
 
 	private String gerarNumeroLivre() {

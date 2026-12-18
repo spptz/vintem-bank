@@ -1,5 +1,6 @@
 package br.com.vintembank.entity;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -33,6 +34,14 @@ public class Usuario {
 
 	@Column(name = "criado_em", nullable = false, updatable = false)
 	private Instant criadoEm;
+
+	/** Senhas erradas seguidas desde o último login certo. */
+	@Column(name = "falhas_login", nullable = false)
+	private int falhasLogin;
+
+	/** Até quando o login fica bloqueado. Nulo quando não há bloqueio. */
+	@Column(name = "bloqueado_ate")
+	private Instant bloqueadoAte;
 
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Usuario() {
@@ -68,6 +77,42 @@ public class Usuario {
 
 	public Instant getCriadoEm() {
 		return criadoEm;
+	}
+
+	public int getFalhasLogin() {
+		return falhasLogin;
+	}
+
+	public Instant getBloqueadoAte() {
+		return bloqueadoAte;
+	}
+
+	// ---------- regras do limite de tentativas de login ----------
+	// Ficam na própria entidade porque mexem só nos dados dela. Assim dá para testá-las sem banco.
+
+	public boolean loginBloqueado(Instant agora) {
+		return bloqueadoAte != null && agora.isBefore(bloqueadoAte);
+	}
+
+	/**
+	 * Conta uma senha errada. Ao atingir o limite, bloqueia o login até "agora + duração" e zera o contador,
+	 * para o usuário ter outra rodada completa de tentativas quando o bloqueio acabar.
+	 *
+	 * @return true se esta falha causou o bloqueio
+	 */
+	public boolean registrarFalhaDeLogin(Instant agora, int tentativasMaximas, Duration duracaoDoBloqueio) {
+		falhasLogin++;
+		if (falhasLogin < tentativasMaximas) {
+			return false;
+		}
+		falhasLogin = 0;
+		bloqueadoAte = agora.plus(duracaoDoBloqueio);
+		return true;
+	}
+
+	public void registrarLoginComSucesso() {
+		falhasLogin = 0;
+		bloqueadoAte = null;
 	}
 
 }

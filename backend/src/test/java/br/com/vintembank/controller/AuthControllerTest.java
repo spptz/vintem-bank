@@ -38,7 +38,7 @@ import com.jayway.jsonpath.JsonPath;
 import br.com.vintembank.CpfsDeTeste;
 import br.com.vintembank.TesteDeIntegracao;
 import br.com.vintembank.service.GeradorNumeroConta;
-import br.com.vintembank.service.Normalizacao;
+import br.com.vintembank.util.Normalizacao;
 
 /**
  * Testa cadastro, login e a proteção das rotas fazendo requisições HTTP de verdade (MockMvc)

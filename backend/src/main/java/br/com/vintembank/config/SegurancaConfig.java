@@ -28,7 +28,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({ JwtProperties.class, LoginProperties.class })
 public class SegurancaConfig {
 
 	private static final String[] ROTAS_DO_SWAGGER = { "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**" };

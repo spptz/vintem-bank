@@ -1,4 +1,4 @@
-package br.com.vintembank.service;
+package br.com.vintembank.util;
 
 import java.util.Locale;
 

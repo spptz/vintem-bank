@@ -1,4 +1,4 @@
-package br.com.vintembank.service;
+package br.com.vintembank.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

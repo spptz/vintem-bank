@@ -1,10 +1,16 @@
 package br.com.vintembank.repository;
 
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import br.com.vintembank.entity.Usuario;
+import br.com.vintembank.util.Normalizacao;
+import jakarta.persistence.LockModeType;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
@@ -15,5 +21,38 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	boolean existsByEmail(String email);
 
 	boolean existsByCpf(String cpf);
+
+	// PESSIMISTIC_WRITE vira "SELECT ... FOR UPDATE": a linha fica travada até o fim da transação.
+	// Outra transação que tentar travar a mesma linha espera a primeira terminar.
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from Usuario u where u.email = :email")
+	Optional<Usuario> travarPorEmail(@Param("email") String email);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from Usuario u where u.cpf = :cpf")
+	Optional<Usuario> travarPorCpf(@Param("cpf") String cpf);
+
+	/** Busca pelo que a pessoa digitou no login: e-mail (tem "@") ou CPF, com ou sem pontuação. */
+	default Optional<Usuario> buscarPorIdentificador(String identificador) {
+		return porIdentificador(identificador, this::findByEmail, this::findByCpf);
+	}
+
+	/** Igual a buscarPorIdentificador, mas trava a linha do usuário até o fim da transação. */
+	default Optional<Usuario> travarPorIdentificador(String identificador) {
+		return porIdentificador(identificador, this::travarPorEmail, this::travarPorCpf);
+	}
+
+	private Optional<Usuario> porIdentificador(String identificador,
+			Function<String, Optional<Usuario>> porEmail, Function<String, Optional<Usuario>> porCpf) {
+		if (identificador == null || identificador.isBlank()) {
+			return Optional.empty();
+		}
+		if (identificador.contains("@")) {
+			return porEmail.apply(Normalizacao.email(identificador));
+		}
+		String cpf = Normalizacao.somenteDigitos(identificador);
+		return cpf.length() == 11 ? porCpf.apply(cpf) : Optional.empty();
+	}
 
 }

@@ -24,6 +24,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 - [x] Cadastro de usuário, com conta criada automaticamente
 - [x] Login com JWT (por e-mail ou CPF)
+- [x] Limite de tentativas de login: 5 senhas erradas bloqueiam por 15 minutos
 - [ ] Consulta de saldo
 - [ ] Depósito simulado
 - [ ] Transferência entre contas
@@ -48,6 +49,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Conta de origem segura:** ela vem sempre do usuário autenticado, nunca do corpo da requisição.
 - **JWT sem dados pessoais:** o token leva só o id do usuário e vale 30 minutos. O conteúdo de um JWT pode ser lido por qualquer um; a assinatura só impede que seja alterado.
 - **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
+- **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). O contador é do usuário, então erros pelo e-mail e pelo CPF somam juntos. A linha do usuário é travada durante o login (`SELECT ... FOR UPDATE`), para que tentativas simultâneas não escapem do limite; há um teste que dispara 20 senhas ao mesmo tempo. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos. Bancos reais combinam isso com limite por IP e verificação extra.
+- **Token não criptografado (sem JWE):** o JWT carrega só o id do usuário e trafega por HTTPS, então criptografá-lo protegeria pouco. O risco real é o roubo do token inteiro, reduzido pela validade curta e, na etapa 6, pela escolha de onde o front guarda o token.
 - **Número de conta com dígito verificador:** seis dígitos aleatórios e um dígito calculado por módulo 11 (ex.: `482913-1`), que pega erros de digitação.
 - **Erros padronizados:** todas as respostas de erro seguem o formato `ProblemDetail` (RFC 9457), com mensagens em português.
 
@@ -66,6 +69,8 @@ erDiagram
         varchar email UK
         varchar senha_hash
         datetime criado_em
+        int falhas_login
+        datetime bloqueado_ate
     }
     CONTA {
         bigint id PK
@@ -103,7 +108,7 @@ Documentação interativa (Swagger): `http://localhost:8080/swagger-ui.html`
 | Método | Rota | Descrição |
 |---|---|---|
 | `POST` | `/auth/cadastro` | Cria o usuário e a conta, e devolve o token ✅ |
-| `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token ✅ |
+| `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token; bloqueia após 5 erros ✅ |
 | `GET` | `/conta` | Mostra os dados e o saldo da conta |
 | `POST` | `/depositos` | Faz um depósito simulado |
 | `POST` | `/transferencias` | Transfere para outra conta |
@@ -165,12 +170,13 @@ Os testes usam Testcontainers: cada execução sobe um MySQL descartável no Doc
 
 - [x] Estrutura do projeto, Docker Compose e migrations
 - [x] Cadastro, login e JWT
+- [x] Limite de tentativas de login (etapa 2.1)
 - [ ] Depósito e saldo
 - [ ] Transferência, com testes de concorrência
 - [ ] Extrato
-- [ ] Front-end: login e tela inicial
+- [ ] Front-end: login e tela inicial, com refresh token com rotação
 - [ ] Front-end: extrato e transferência
-- [ ] Deploy
+- [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 
 ## Autor
 

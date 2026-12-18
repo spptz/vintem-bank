@@ -1,7 +1,7 @@
 package br.com.vintembank.dto;
 
 import br.com.vintembank.entity.Usuario;
-import br.com.vintembank.service.Normalizacao;
+import br.com.vintembank.util.Normalizacao;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record UsuarioResponse(

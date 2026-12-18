@@ -69,6 +69,18 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problema);
 	}
 
+	@ExceptionHandler(LoginBloqueadoException.class)
+	ResponseEntity<ProblemDetail> loginBloqueado(LoginBloqueadoException ex) {
+		long minutos = ex.minutosRestantes();
+		ProblemDetail problema = problema(HttpStatus.TOO_MANY_REQUESTS, "Login bloqueado temporariamente",
+				"Muitas tentativas de login sem sucesso. Por segurança, tente de novo em %d %s."
+						.formatted(minutos, minutos == 1 ? "minuto" : "minutos"));
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				// Diz ao cliente, em segundos, quando vale a pena tentar de novo.
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(ex.getTempoRestante().toSeconds(), 1)))
+				.body(problema);
+	}
+
 	@ExceptionHandler(AuthenticationException.class)
 	ResponseEntity<ProblemDetail> naoAutenticado(AuthenticationException ex) {
 		boolean tokenInvalido = ex instanceof InvalidBearerTokenException;
