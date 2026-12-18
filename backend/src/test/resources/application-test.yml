@@ -2,3 +2,15 @@
 vintem:
   jwt:
     segredo: segredo-usado-apenas-nos-testes-automatizados-0123456789
+
+spring:
+  jpa:
+    properties:
+      hibernate:
+        # Conta as consultas feitas ao banco. Usado no teste que prova que o extrato não tem N+1.
+        generate_statistics: true
+
+logging:
+  level:
+    # Com as estatísticas ligadas, o Hibernate imprimiria um resumo a cada sessão. Silencia isso.
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: warn

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.vintembank.config.TransferenciaProperties;
+import br.com.vintembank.config.VintemProperties;
 import br.com.vintembank.dto.ComprovanteTransferenciaResponse;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Lancamento;
@@ -34,14 +35,16 @@ public class TransferenciaService {
 	private final TransacaoRepository transacoes;
 	private final LancamentoRepository lancamentos;
 	private final TransferenciaProperties regras;
+	private final VintemProperties geral;
 	private final Clock relogio;
 
 	public TransferenciaService(ContaRepository contas, TransacaoRepository transacoes,
-			LancamentoRepository lancamentos, TransferenciaProperties regras, Clock relogio) {
+			LancamentoRepository lancamentos, TransferenciaProperties regras, VintemProperties geral, Clock relogio) {
 		this.contas = contas;
 		this.transacoes = transacoes;
 		this.lancamentos = lancamentos;
 		this.regras = regras;
+		this.geral = geral;
 		this.relogio = relogio;
 	}
 
@@ -128,7 +131,7 @@ public class TransferenciaService {
 	 * não conseguem, juntas, passar do limite.
 	 */
 	private void verificarLimiteNoturno(Conta origem, BigDecimal valor, Instant agora) {
-		JanelaNoturna janela = regras.janelaNoturna();
+		JanelaNoturna janela = regras.janelaNoturna(geral.fusoHorario());
 		Optional<Instant> inicioDaNoite = janela.inicioDaNoiteAtual(agora);
 		if (inicioDaNoite.isEmpty()) {
 			return; // de dia, só o saldo limita

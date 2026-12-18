@@ -30,13 +30,10 @@ public record TransferenciaProperties(
 		/** Hora em que a noite termina (0 a 23). */
 		@Min(0)
 		@Max(23)
-		int horaDeFimDaNoite,
+		int horaDeFimDaNoite) {
 
-		/** Fuso em que as horas acima são contadas. */
-		@NotNull
-		ZoneId fusoHorario) {
-
-	public JanelaNoturna janelaNoturna() {
+	/** As horas acima são contadas no fuso geral da aplicação (vintem.fuso-horario). */
+	public JanelaNoturna janelaNoturna(ZoneId fusoHorario) {
 		return new JanelaNoturna(horaDeInicioDaNoite, horaDeFimDaNoite, fusoHorario);
 	}
 

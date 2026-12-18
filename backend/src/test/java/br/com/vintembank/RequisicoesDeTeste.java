@@ -94,4 +94,14 @@ public final class RequisicoesDeTeste {
 		return mvc.perform(get("/contas/" + numero).header(HttpHeaders.AUTHORIZATION, sessao.bearer()));
 	}
 
+	/** @param parametros a query string sem o "?", por exemplo "inicio=2026-12-01&tamanho=5" (ou "") */
+	public static ResultActions extrato(MockMvc mvc, Sessao sessao, String parametros) throws Exception {
+		String url = parametros.isEmpty() ? "/extrato" : "/extrato?" + parametros;
+		return mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, sessao.bearer()));
+	}
+
+	public static ResultActions comprovante(MockMvc mvc, Sessao sessao, Object transacaoId) throws Exception {
+		return mvc.perform(get("/transacoes/" + transacaoId).header(HttpHeaders.AUTHORIZATION, sessao.bearer()));
+	}
+
 }

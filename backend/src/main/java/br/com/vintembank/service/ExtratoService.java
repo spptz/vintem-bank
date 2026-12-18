@@ -1,0 +1,95 @@
+package br.com.vintembank.service;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.vintembank.config.VintemProperties;
+import br.com.vintembank.dto.ExtratoResponse;
+import br.com.vintembank.dto.ExtratoResponse.Contraparte;
+import br.com.vintembank.dto.ExtratoResponse.Item;
+import br.com.vintembank.dto.ExtratoResponse.Periodo;
+import br.com.vintembank.entity.TipoLancamento;
+import br.com.vintembank.entity.TipoTransacao;
+import br.com.vintembank.exception.RequisicaoInvalidaException;
+import br.com.vintembank.repository.ContaRepository;
+import br.com.vintembank.repository.LancamentoRepository;
+import br.com.vintembank.repository.LinhaDoExtrato;
+
+@Service
+public class ExtratoService {
+
+	static final int TAMANHO_MAXIMO = 100;
+
+	private final ContaRepository contas;
+	private final LancamentoRepository lancamentos;
+	private final VintemProperties geral;
+	private final Clock relogio;
+
+	public ExtratoService(ContaRepository contas, LancamentoRepository lancamentos, VintemProperties geral,
+			Clock relogio) {
+		this.contas = contas;
+		this.lancamentos = lancamentos;
+		this.geral = geral;
+		this.relogio = relogio;
+	}
+
+	/**
+	 * O extrato da conta do usuário logado.
+	 *
+	 * @param pagina começa em 1, como o usuário conta. O Spring Data conta a partir de 0,
+	 *               então a conversão acontece num lugar só: PageRequest.of(pagina - 1, ...).
+	 */
+	@Transactional(readOnly = true)
+	public ExtratoResponse consultar(Long usuarioId, LocalDate inicio, LocalDate fim, int pagina, int tamanho) {
+		validarPaginacao(pagina, tamanho);
+
+		ZoneId fuso = geral.fusoHorario();
+		// "Hoje" é o dia em Brasília, não em UTC: às 22h do dia 18 em Brasília, em UTC já é dia 19.
+		LocalDate hoje = LocalDate.ofInstant(relogio.instant(), fuso);
+		PeriodoDoExtrato periodo = PeriodoDoExtrato.resolver(inicio, fim, hoje);
+
+		Long contaId = contas.idPorUsuario(usuarioId)
+				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
+		Page<LinhaDoExtrato> linhas = lancamentos.extrato(contaId, periodo.inicioEm(fuso),
+				periodo.fimExclusivoEm(fuso), PageRequest.of(pagina - 1, tamanho));
+
+		List<Item> itens = linhas.getContent().stream().map(ExtratoService::paraItem).toList();
+		return new ExtratoResponse(itens, pagina, tamanho, linhas.getTotalElements(), linhas.getTotalPages(),
+				new Periodo(periodo.inicio(), periodo.fim()));
+	}
+
+	/** Monta a descrição e escolhe quem é "a outra pessoa" de cada lançamento. */
+	private static Item paraItem(LinhaDoExtrato linha) {
+		if (linha.tipoTransacao() == TipoTransacao.DEPOSITO) {
+			return item(linha, "Depósito", null);
+		}
+		if (linha.tipo() == TipoLancamento.DEBITO) {
+			return item(linha, "Transferência enviada para " + linha.nomeDestino(),
+					new Contraparte(linha.nomeDestino(), linha.contaDestino()));
+		}
+		return item(linha, "Transferência recebida de " + linha.nomeOrigem(),
+				new Contraparte(linha.nomeOrigem(), linha.contaOrigem()));
+	}
+
+	private static Item item(LinhaDoExtrato linha, String descricao, Contraparte contraparte) {
+		return new Item(linha.lancamentoId(), linha.transacaoId(), linha.dataHora(), linha.tipo(), descricao,
+				linha.valor(), linha.saldoApos(), contraparte);
+	}
+
+	private static void validarPaginacao(int pagina, int tamanho) {
+		if (pagina < 1) {
+			throw new RequisicaoInvalidaException("A página começa em 1.");
+		}
+		if (tamanho < 1 || tamanho > TAMANHO_MAXIMO) {
+			throw new RequisicaoInvalidaException("O tamanho da página deve ser de 1 a " + TAMANHO_MAXIMO + ".");
+		}
+	}
+
+}

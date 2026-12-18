@@ -14,7 +14,7 @@ public record ComprovanteDepositoResponse(
 		@Schema(example = "150.00") BigDecimal valor,
 		@Schema(description = "Número da conta que recebeu", example = "482913-1") String conta,
 		@Schema(description = "Saldo logo depois do depósito", example = "150.00") BigDecimal saldoApos,
-		@Schema(description = "Data e hora da operação (UTC)") Instant dataHora) {
+		@Schema(description = "Data e hora da operação (UTC)") Instant dataHora) implements Comprovante {
 
 	public static ComprovanteDepositoResponse de(Transacao transacao, Lancamento lancamento) {
 		return new ComprovanteDepositoResponse(

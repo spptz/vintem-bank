@@ -17,7 +17,7 @@ public record ComprovanteTransferenciaResponse(
 		@Schema(example = "250.00") BigDecimal valor,
 		@Schema(description = "Data e hora da operação (UTC)") Instant dataHora,
 		@Schema(description = "Quem enviou") TitularResponse origem,
-		@Schema(description = "Quem recebeu") TitularResponse destino) {
+		@Schema(description = "Quem recebeu") TitularResponse destino) implements Comprovante {
 
 	public static ComprovanteTransferenciaResponse de(Transacao transacao) {
 		return new ComprovanteTransferenciaResponse(

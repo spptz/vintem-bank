@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import br.com.vintembank.config.TransferenciaProperties;
+import br.com.vintembank.config.VintemProperties;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Lancamento;
 import br.com.vintembank.entity.TipoLancamento;
@@ -50,7 +51,8 @@ class TransferenciaServiceTest {
 
 	private static final ZoneId BRASILIA = ZoneId.of("America/Sao_Paulo");
 	private static final TransferenciaProperties REGRAS =
-			new TransferenciaProperties(new BigDecimal("10000.00"), 20, 6, BRASILIA);
+			new TransferenciaProperties(new BigDecimal("10000.00"), 20, 6);
+	private static final VintemProperties GERAL = new VintemProperties(BRASILIA);
 
 	@Mock
 	private ContaRepository contas;
@@ -157,7 +159,7 @@ class TransferenciaServiceTest {
 	// ---------- auxiliares ----------
 
 	private TransferenciaService servico(Clock relogio) {
-		return new TransferenciaService(contas, transacoes, lancamentos, REGRAS, relogio);
+		return new TransferenciaService(contas, transacoes, lancamentos, REGRAS, GERAL, relogio);
 	}
 
 	private static Clock deDia() {

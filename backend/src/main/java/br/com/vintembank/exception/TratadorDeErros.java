@@ -1,9 +1,11 @@
 package br.com.vintembank.exception;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -18,6 +20,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -57,6 +60,19 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 		ProblemDetail problema = problema(HttpStatus.BAD_REQUEST, "Corpo da requisição inválido",
 				"O JSON enviado está malformado ou tem algum campo com o tipo errado.");
 		return ResponseEntity.badRequest().body(problema);
+	}
+
+	/** Parâmetro de URL com tipo errado: ?inicio=2026-13-40, ?pagina=abc, /transacoes/xyz. */
+	@Override
+	protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
+			HttpStatusCode status, WebRequest request) {
+		String parametro = ex instanceof MethodArgumentTypeMismatchException doMetodo
+				? doMetodo.getName()
+				: ex.getPropertyName();
+		String detalhe = ex.getRequiredType() == LocalDate.class
+				? "Data inválida em '%s'. Use o formato AAAA-MM-DD.".formatted(parametro)
+				: "Valor inválido em '%s'.".formatted(parametro);
+		return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "Parâmetro inválido", detalhe));
 	}
 
 	@ExceptionHandler(RequisicaoInvalidaException.class)

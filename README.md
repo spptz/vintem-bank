@@ -1,66 +1,101 @@
 # Vintém Bank
 
-> Cada vintém conta.
+🇧🇷 [Leia em português](README.pt-BR.md)
 
-Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some.
+> Every penny counts. *(A "vintém" was an old Brazilian coin of very little value.)*
 
-**Status:** em desenvolvimento
+A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-> **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
+**Status:** back end complete (136 automated tests); front end in progress.
 
-## Tecnologias
+> **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
-| Camada | Tecnologias |
+## Highlights
+
+- **Atomic transfers that stay correct under concurrency:** both accounts are locked in ascending id order. One test fires 30 simultaneous transfers from an account that can only afford 10: exactly 10 succeed, the balance never goes negative and the total across accounts never changes.
+- **Real idempotency:** repeating a request with the same `Idempotency-Key` returns the original receipt without charging twice, even when 10 repeats arrive at the same time.
+- **Tests that prove what they claim:** the concurrency and performance tests were validated by deliberately breaking the code (no lock, no lock ordering, N+1 queries) and checking that they fail.
+- **Security designed for a bank:** 10-minute JWTs that carry only the user id, login attempt limiting, a login that doesn't reveal who has an account, and a nighttime transfer limit.
+
+## Tech stack
+
+| Layer | Technologies |
 |---|---|
-| Back-end | Java 25 (LTS), Spring Boot, Spring Data JPA, Spring Security (JWT), Flyway |
-| Front-end | React, TypeScript, Vite, React Router |
-| Banco de dados | MySQL |
-| Testes | JUnit, Mockito, Testcontainers |
-| Ambiente e documentação | Docker Compose, Swagger/OpenAPI |
+| Back end | Java 21, Spring Boot 4, Spring Data JPA, Spring Security (JWT), Bean Validation, Flyway |
+| Front end | React, TypeScript, Vite, React Router |
+| Database | MySQL 8.4 |
+| Tests | JUnit 5, Mockito, Testcontainers |
+| Environment and docs | Docker Compose, Swagger/OpenAPI |
 
-## Funcionalidades
+> The code, database tables and API messages are in Portuguese, since the bank simulates a Brazilian product. A quick glossary: *conta* = account, *transação* = transaction, *lançamento* = ledger entry, *extrato* = statement, *depósito* = deposit, *transferência* = transfer, *comprovante* = receipt.
 
-### Primeira versão
+## Features
 
-- [x] Cadastro de usuário, com conta criada automaticamente
-- [x] Login com JWT (por e-mail ou CPF)
-- [x] Limite de tentativas de login: 5 senhas erradas bloqueiam por 15 minutos
-- [x] Consulta de saldo
-- [x] Depósito simulado (até R$ 10.000,00 por vez)
-- [x] Transferência entre contas, com confirmação do destinatário e limite noturno
-- [ ] Extrato com filtro por período e paginação
+### First version
 
-### Próximas versões
+- [x] Sign-up, with the account created automatically
+- [x] Login with JWT (by e-mail or CPF, the Brazilian taxpayer ID)
+- [x] Login attempt limit: 5 wrong passwords lock login for 15 minutes
+- [x] Balance inquiry
+- [x] Simulated deposit (up to R$ 10,000.00 each)
+- [x] Transfers between accounts, with recipient confirmation and a nighttime limit
+- [x] Account statement with date filter and pagination
+- [x] Reopen the receipt of any transaction from the statement
 
-- [ ] Pix simulado, com chave
-- [ ] Limite diário de transferência
-- [ ] Estorno
-- [ ] Cartão virtual
-- [ ] Gráfico de gastos
-- [ ] Painel de administração
+### Next versions
 
-## Decisões técnicas
+- [ ] Simulated Pix (Brazil's instant payment system), with keys
+- [ ] Daily transfer limit
+- [ ] Refunds
+- [ ] Virtual card
+- [ ] Spending chart
+- [ ] Admin panel
 
-- **Dinheiro sem `double`:** os valores usam `BigDecimal` no Java e `DECIMAL(19,2)` no MySQL, para evitar erros de arredondamento.
-- **Transferência atômica:** débito, crédito e registro acontecem na mesma transação do banco. Se uma parte falha, tudo é desfeito.
-- **Controle de concorrência:** as duas contas são travadas (`SELECT ... FOR UPDATE`) antes da operação, sempre em ordem crescente de id. Assim, transferências simultâneas na mesma conta passam uma de cada vez, e "Maria → João" ao mesmo tempo que "João → Maria" não gera deadlock. Os testes disparam 30 transferências simultâneas com saldo para só 10 (exatamente 10 passam, o saldo não fica negativo e a soma das contas não muda) e 40 idas e voltas ao mesmo tempo (nenhum erro). Tirando a ordenação de propósito, o teste de ida e volta falha com deadlock.
-- **Atomicidade testada de verdade:** um teste faz o banco falhar de propósito ao gravar o crédito, depois do débito já feito. Nada sobra: nem débito, nem transação, nem lançamento.
-- **Limite noturno:** das 20h às 6h (horário de Brasília), a soma das transferências enviadas na mesma noite é limitada a R$ 10.000,00. Somar, e não limitar cada transferência, é o que protege de fato (várias transferências de R$ 9.999,99 contornariam um teto por operação). A hora vem de um `Clock` injetável, então os testes simulam 23h ou 2h da manhã a qualquer hora do dia.
-- **Confirmação do destinatário:** antes de transferir, `GET /contas/{numero}` mostra nome, CPF mascarado, instituição, agência e conta, como a tela do Pix. Contas que não podem receber não têm os dados expostos.
-- **Comprovante sem saldo:** como num banco de verdade, o comprovante mostra os dados das duas partes, mas não o saldo de ninguém, porque é feito para ser compartilhado.
-- **Idempotência:** cada operação leva uma chave única no cabeçalho `Idempotency-Key` (o padrão usado por Stripe e Adyen). Repetir a requisição devolve o comprovante original, com o cabeçalho `Idempotent-Replayed: true`, sem cobrar de novo; a mesma chave com outros dados devolve 409. Repetições simultâneas também são seguras: a conta fica travada e a segunda espera a primeira.
-- **Histórico imutável:** transações e lançamentos nunca são editados nem apagados. As entidades usam `@Immutable` e os repositórios deles só têm `save` e `find`: código que tente apagar um lançamento nem compila.
-- **Status da conta:** conta `BLOQUEADA` faz login e consulta, mas não movimenta dinheiro; conta `ENCERRADA` não faz login.
-- **400 × 422:** 400 quando a requisição está malformada (valor negativo, 3 casas decimais, cabeçalho faltando); 422 quando ela está correta, mas uma regra de negócio impede (valor acima do teto, conta bloqueada).
-- **Conta de origem segura:** ela vem sempre do usuário autenticado, nunca do corpo da requisição.
-- **JWT sem dados pessoais:** o token leva só o id do usuário e vale 10 minutos. O conteúdo de um JWT pode ser lido por qualquer um; a assinatura só impede que seja alterado.
-- **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
-- **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). O contador é do usuário, então erros pelo e-mail e pelo CPF somam juntos. A linha do usuário é travada durante o login (`SELECT ... FOR UPDATE`), para que tentativas simultâneas não escapem do limite; há um teste que dispara 20 senhas ao mesmo tempo. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos. Bancos reais combinam isso com limite por IP e verificação extra.
-- **Token não criptografado (sem JWE):** o JWT carrega só o id do usuário e trafega por HTTPS, então criptografá-lo protegeria pouco. O risco real é o roubo do token inteiro, reduzido pela validade curta (10 minutos) e, na etapa 6, pela escolha de onde o front guarda o token.
-- **Número de conta com dígito verificador:** seis dígitos aleatórios e um dígito calculado por módulo 11 (ex.: `482913-1`), que pega erros de digitação.
-- **Erros padronizados:** todas as respostas de erro seguem o formato `ProblemDetail` (RFC 9457), com mensagens em português.
+## Technical decisions
 
-## Modelo de dados
+### Keeping money consistent
+
+- **No `double` for money:** amounts use `BigDecimal` in Java and `DECIMAL(19,2)` in MySQL. With `double`, `0.10 + 0.20` is `0.30000000000000004`; a test checks that here it is `0.30`.
+- **Atomic transfers:** debit, credit and records happen in a single database transaction. A test makes the database fail on purpose while saving the credit, after the debit is done, and checks that nothing is left behind: no debit, no transaction, no ledger entry.
+- **Rules enforced by the database too:** `CHECK (saldo >= 0)`, `CHECK (valor > 0)`, unique keys and foreign keys. Even if the code had a bug, the database would reject a negative balance.
+- **Immutable history:** transactions and ledger entries are never updated or deleted. The entities use `@Immutable` and their repositories expose only `save` and `find`, so code that tries to delete an entry doesn't even compile.
+
+### Concurrency
+
+- **Locks in ascending id order:** both accounts are locked (`SELECT ... FOR UPDATE`) before the operation, always in ascending id order. Concurrent transfers on the same account run one at a time, and "Maria → João" at the same moment as "João → Maria" does not deadlock: 40 simultaneous transfers in both directions finish with no errors. With the ordering removed on purpose, the same test fails with deadlocks.
+- **Idempotency:** every operation carries a unique key in the `Idempotency-Key` header (the convention used by Stripe and Adyen). Repeating the request returns the original receipt with an `Idempotent-Replayed: true` header; the same key with different data returns 409. Since the account is locked, a simultaneous repeat waits for the first request to finish and then finds it.
+- **`READ COMMITTED` for money operations:** each query sees what other transactions have already committed, which matters for finding an idempotency key that was just saved.
+
+### Security
+
+- **The source account is never taken from the request:** it always comes from the authenticated user (a custom `@UsuarioLogado` annotation), never from the URL or the body.
+- **No personal data in the JWT:** the token carries only the user id and lasts 10 minutes. Anyone can read a JWT's payload; the signature only prevents tampering.
+- **Unencrypted token (no JWE), on purpose:** since the token carries only the id and travels over HTTPS, encrypting it would add little. The real risk is the whole token being stolen, which is reduced by its short lifetime and by where the front end stores it.
+- **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response, in the same time.
+- **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes; real banks combine this with per-IP limits.
+- **Nighttime limit:** from 8 p.m. to 6 a.m. (Brasília time), the sum of transfers sent in the same night is capped at R$ 10,000.00. Capping the sum, not each transfer, is what actually protects the customer.
+- **Recipient confirmation:** before transferring, `GET /contas/{numero}` shows the recipient's name, masked CPF, institution, branch and account, like Brazil's Pix confirmation screen. Accounts that can't receive money don't have their data exposed.
+- **Receipts without balances:** a transfer receipt shows both parties but nobody's balance, because receipts are made to be shared.
+- **Someone else's transaction returns 404, not 403:** so nobody can find out which ids exist.
+- **Account status:** a `BLOQUEADA` (blocked) account can log in and view its data but can't move money; an `ENCERRADA` (closed) account can't log in.
+
+### Statement and performance
+
+- **No N+1 queries:** the statement is a single query that projects straight into a record. A test counts queries using Hibernate statistics: always 3, with 5 or with 50 entries. The naive version (loading entities and navigating their relationships) ran 37 queries for 30 entries.
+- **The right index, checked with `EXPLAIN`:** the `(conta_id, data_hora, id)` index serves the whole query, read backwards (`Backward index scan`) so results already come out newest first. With 400,000 ledger entries, a statement page takes under 1 ms.
+- **Dates in Brasília time:** "the 18th" means 00:00 to 23:59 in Brasília, even though the database stores UTC. The query uses a half-open interval (`>= start` and `< end`), avoiding the gap left by "until 23:59:59".
+- **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
+- **Known limitation:** page-number pagination needs a total count. That's fast for a personal account; at larger scale, the next step would be cursor-based pagination.
+
+### API design
+
+- **Layers:** controller, service, repository and DTO. Entities are never exposed by the API.
+- **400 vs. 422:** 400 when the request is malformed (negative amount, three decimal places, missing header); 422 when it is well formed but a business rule forbids it (insufficient balance, blocked account).
+- **Standardized errors:** every error response follows the `ProblemDetail` format (RFC 9457), with Portuguese messages, handled in one `@RestControllerAdvice`.
+- **Account number with a check digit:** six random digits plus a mod-11 check digit (e.g. `482913-1`), validated by a custom Bean Validation annotation (`@NumeroDeConta`).
+- **Injectable clock:** time-dependent rules use a `Clock`, so tests can simulate 11 p.m. or 2 a.m. at any time of day.
+
+## Data model
 
 ```mermaid
 erDiagram
@@ -105,86 +140,88 @@ erDiagram
     }
 ```
 
-Uma transferência gera uma transação e dois lançamentos: um débito na origem e um crédito no destino.
+A transfer creates one transaction (*transacao*) and two ledger entries (*lancamento*): a debit on the source account and a credit on the destination. A deposit creates one transaction and one ledger entry. The statement is the list of an account's ledger entries.
 
 ## API
 
-Documentação interativa (Swagger): `http://localhost:8080/swagger-ui.html`
+Interactive docs (Swagger): `http://localhost:8080/swagger-ui.html`
 
-| Método | Rota | Descrição |
+| Method | Route | Description |
 |---|---|---|
-| `POST` | `/auth/cadastro` | Cria o usuário e a conta, e devolve o token ✅ |
-| `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token; bloqueia após 5 erros ✅ |
-| `GET` | `/conta` | Mostra o número, o saldo e o status da conta ✅ |
-| `POST` | `/depositos` | Faz um depósito simulado (exige `Idempotency-Key`) ✅ |
-| `GET` | `/contas/{numero}` | Mostra quem vai receber, antes de confirmar ✅ |
-| `POST` | `/transferencias` | Transfere para outra conta (exige `Idempotency-Key`) ✅ |
-| `GET` | `/extrato` | Lista os lançamentos, com filtro por período |
+| `POST` | `/auth/cadastro` | Signs up the user, creates the account and returns the token |
+| `POST` | `/auth/login` | Logs in by e-mail or CPF and returns the token; locks after 5 failures |
+| `GET` | `/conta` | Branch, number, balance and status of the account |
+| `POST` | `/depositos` | Simulated deposit (requires `Idempotency-Key`) |
+| `GET` | `/contas/{numero}` | Shows who will receive the money, before confirming a transfer |
+| `POST` | `/transferencias` | Transfers to another account (requires `Idempotency-Key`) |
+| `GET` | `/extrato` | Account statement, with date filter (`inicio`, `fim`) and pagination (`pagina`, `tamanho`) |
+| `GET` | `/transacoes/{id}` | Reopens a transaction receipt |
 
-## Estrutura planejada
+## Project structure
 
 ```text
 vintem-bank/
-├── backend/             API em Java com Spring Boot
-├── frontend/            Interface em React com TypeScript
-├── docker-compose.yml   MySQL para desenvolvimento
-└── README.md
+├── backend/             Java API with Spring Boot
+├── frontend/            React + TypeScript UI (in progress)
+├── docker-compose.yml   MySQL for development
+├── README.md            This document, in English
+└── README.pt-BR.md      This document, in Portuguese
 ```
 
-## Como rodar
+## Running locally
 
-### Pré-requisitos
+### Requirements
 
 - Java 21
-- Docker Desktop (com a virtualização ligada na BIOS)
-- Não precisa instalar o Maven: o projeto usa o Maven Wrapper (`mvnw`), que baixa a versão certa sozinho.
+- Docker Desktop (with virtualization enabled in the BIOS)
+- No need to install Maven: the project uses the Maven Wrapper (`mvnw`), which downloads the right version.
 
-### Passo a passo
+### Steps
 
-1. Copie o arquivo de variáveis e troque as senhas e o `JWT_SECRET`:
+1. Copy the environment file and change the passwords and `JWT_SECRET`:
 
    ```bash
    cp .env.example .env
    ```
 
-   Para gerar um `JWT_SECRET` aleatório (Git Bash): `openssl rand -base64 48`
+   To generate a random `JWT_SECRET`: `openssl rand -base64 48`
 
-2. Suba o MySQL:
+2. Start MySQL:
 
    ```bash
    docker compose up -d
    ```
 
-3. Rode a API (na pasta `backend`):
+3. Run the API (from the `backend` folder):
 
    ```bash
    cd backend
-   ./mvnw spring-boot:run      # no Windows (PowerShell/CMD): .\mvnw.cmd spring-boot:run
+   ./mvnw spring-boot:run      # on Windows (PowerShell/CMD): .\mvnw.cmd spring-boot:run
    ```
 
-   Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080` e o Swagger em `http://localhost:8080/swagger-ui.html`.
+   On startup, Flyway creates the tables automatically. The API runs at `http://localhost:8080` and Swagger at `http://localhost:8080/swagger-ui.html`.
 
-### Testes
+### Tests
 
 ```bash
 cd backend
 ./mvnw test
 ```
 
-Os testes usam Testcontainers: cada execução sobe um MySQL descartável no Docker. Sem Docker, eles são pulados.
+There are 136 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
-## Etapas
+## Roadmap
 
-- [x] Estrutura do projeto, Docker Compose e migrations
-- [x] Cadastro, login e JWT
-- [x] Limite de tentativas de login (etapa 2.1)
-- [x] Depósito e saldo
-- [x] Transferência, com testes de concorrência
-- [ ] Extrato
-- [ ] Front-end: login e tela inicial, com refresh token com rotação
-- [ ] Front-end: extrato e transferência
-- [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
+- [x] Project setup, Docker Compose and migrations
+- [x] Sign-up, login and JWT
+- [x] Login attempt limit
+- [x] Deposits and balance
+- [x] Transfers, with concurrency tests
+- [x] Account statement
+- [ ] Front end: login and home screen, with rotating refresh tokens
+- [ ] Front end: statement and transfers
+- [ ] Deployment, with enforced HTTPS and security headers
 
-## Autor
+## Author
 
-Feito por **Lucas Erick**, estudante de Engenharia de Software na PUC Minas.
+Built by **Lucas Erick**, Software Engineering student at PUC Minas (Brazil).

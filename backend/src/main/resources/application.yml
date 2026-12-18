@@ -37,6 +37,8 @@ server:
   port: ${PORT:8080}
 
 vintem:
+  # Fuso de quem usa o banco. Datas do extrato e o horário do limite noturno são contados nele.
+  fuso-horario: America/Sao_Paulo
   jwt:
     # Vazio de propósito: sem JWT_SECRET, a API não sobe e explica o motivo.
     segredo: ${JWT_SECRET:}
@@ -55,7 +57,6 @@ vintem:
     limite-noturno: 10000.00
     hora-de-inicio-da-noite: 20
     hora-de-fim-da-noite: 6
-    fuso-horario: America/Sao_Paulo
 
 springdoc:
   swagger-ui:

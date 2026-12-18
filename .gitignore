@@ -18,3 +18,5 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+# Configuração local de ferramentas de IA (gerada pela IDE, muda de máquina para máquina)
+.mcp.json
