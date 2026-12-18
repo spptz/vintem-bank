@@ -4,7 +4,7 @@
 
 > Every penny counts. *(A "vintém" was an old Brazilian coin of very little value.)*
 
-A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is aboconsegue testarut keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
+A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
 **Status:** back end complete (152 automated tests); front end in progress.
 
