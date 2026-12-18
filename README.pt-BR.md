@@ -22,7 +22,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 | Camada | Tecnologias |
 |---|---|
 | Back-end | Java 21, Spring Boot 4, Spring Data JPA, Spring Security (JWT), Bean Validation, Flyway |
-| Front-end | React, TypeScript, Vite, React Router |
+| Front-end | React 19, TypeScript, Vite, React Router, Tailwind CSS |
 | Banco de dados | MySQL 8.4 |
 | Testes | JUnit 5, Mockito, Testcontainers |
 | Ambiente e documentação | Docker Compose, Swagger/OpenAPI |
@@ -177,7 +177,7 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 ```text
 vintem-bank/
 ├── backend/             API em Java com Spring Boot
-├── frontend/            Interface em React com TypeScript (em desenvolvimento)
+├── frontend/            Interface em React com TypeScript (Vite, Tailwind CSS)
 ├── docker-compose.yml   MySQL para desenvolvimento
 ├── README.md            Este documento, em inglês
 └── README.pt-BR.md      Este documento, em português
@@ -188,6 +188,7 @@ vintem-bank/
 ### Pré-requisitos
 
 - Java 21
+- Node.js 20.19+ (para o front-end)
 - Docker Desktop (com a virtualização ligada na BIOS)
 - Não precisa instalar o Maven: o projeto usa o Maven Wrapper (`mvnw`), que baixa a versão certa sozinho.
 
@@ -216,6 +217,16 @@ vintem-bank/
 
    Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080/api` e o Swagger em `http://localhost:8080/api/swagger-ui.html`.
 
+4. Rode o front-end (em outro terminal, na pasta `frontend`):
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Abra `http://localhost:5173`. Em desenvolvimento, o Vite repassa `/api` para a API na porta 8080, então o navegador enxerga um endereço só: o cookie de sessão funciona e não é preciso configurar CORS.
+
 ### Testes
 
 ```bash
@@ -233,7 +244,9 @@ São 152 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Depósito e saldo
 - [x] Transferência, com testes de concorrência
 - [x] Extrato
-- [ ] Front-end: login e tela inicial, com refresh token com rotação
+- [x] Refresh token com rotação
+- [x] Front-end: cadastro e login, com renovação silenciosa da sessão
+- [ ] Front-end: tela inicial (saldo e últimos lançamentos)
 - [ ] Front-end: extrato e transferência
 - [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 

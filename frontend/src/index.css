@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Identidade visual do Vintém Bank: cada variável vira uma classe do
+   Tailwind. Ex.: --color-marinho gera bg-marinho, text-marinho, border-marinho. */
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-marinho: #0f2747;
+  --color-marinho-profundo: #0a1b33;
+  --color-sobre-marinho: #b9c7db;
+  --color-tinta: #14233a;
+  --color-tinta-suave: #55637a;
+  --color-azul: #1b59c4;
+  --color-azul-forte: #164aa6;
+  --color-azul-claro: #e8eef7;
+  --color-cobre: #c98a55;
+  --color-cobre-claro: #f6ebe1;
+  --color-verde: #12704a;
+  --color-erro: #b3261e;
+  --color-erro-claro: #fbeceb;
+  --color-borda: #dde3eb;
+  --color-fundo: #f5f7fa;
+}
+
+@layer base {
+  body {
+    @apply bg-fundo font-sans text-tinta antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-titulo tracking-[-0.015em];
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-azul;
+  }
+}

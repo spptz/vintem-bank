@@ -22,7 +22,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 | Layer | Technologies |
 |---|---|
 | Back end | Java 21, Spring Boot 4, Spring Data JPA, Spring Security (JWT), Bean Validation, Flyway |
-| Front end | React, TypeScript, Vite, React Router |
+| Front end | React 19, TypeScript, Vite, React Router, Tailwind CSS |
 | Database | MySQL 8.4 |
 | Tests | JUnit 5, Mockito, Testcontainers |
 | Environment and docs | Docker Compose, Swagger/OpenAPI |
@@ -179,7 +179,7 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 ```text
 vintem-bank/
 ├── backend/             Java API with Spring Boot
-├── frontend/            React + TypeScript UI (in progress)
+├── frontend/            React + TypeScript UI (Vite, Tailwind CSS)
 ├── docker-compose.yml   MySQL for development
 ├── README.md            This document, in English
 └── README.pt-BR.md      This document, in Portuguese
@@ -190,6 +190,7 @@ vintem-bank/
 ### Requirements
 
 - Java 21
+- Node.js 20.19+ (for the front end)
 - Docker Desktop (with virtualization enabled in the BIOS)
 - No need to install Maven: the project uses the Maven Wrapper (`mvnw`), which downloads the right version.
 
@@ -218,6 +219,16 @@ vintem-bank/
 
    On startup, Flyway creates the tables automatically. The API runs at `http://localhost:8080/api` and Swagger at `http://localhost:8080/api/swagger-ui.html`.
 
+4. Run the front end (in another terminal, from the `frontend` folder):
+
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Open `http://localhost:5173`. In development, Vite forwards `/api` to the API on port 8080, so the browser sees a single origin: the session cookie works and no CORS setup is needed.
+
 ### Tests
 
 ```bash
@@ -235,7 +246,9 @@ There are 152 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Deposits and balance
 - [x] Transfers, with concurrency tests
 - [x] Account statement
-- [ ] Front end: login and home screen, with rotating refresh tokens
+- [x] Rotating refresh tokens
+- [x] Front end: sign-up and login, with silent session renewal
+- [ ] Front end: home screen (balance and latest entries)
 - [ ] Front end: statement and transfers
 - [ ] Deployment, with enforced HTTPS and security headers
 
