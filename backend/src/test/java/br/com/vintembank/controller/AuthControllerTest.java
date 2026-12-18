@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jayway.jsonpath.JsonPath;
 
 import br.com.vintembank.CpfsDeTeste;
+import jakarta.persistence.EntityManager;
 import br.com.vintembank.TesteDeIntegracao;
 import br.com.vintembank.service.GeradorNumeroConta;
 import br.com.vintembank.util.Normalizacao;
@@ -61,6 +62,9 @@ class AuthControllerTest {
 
 	@Autowired
 	private JwtEncoder jwtEncoder;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	// ---------- cadastro ----------
 
@@ -184,7 +188,7 @@ class AuthControllerTest {
 	// ---------- token ----------
 
 	@Test
-	void tokenLevaSoOIdDoUsuarioEValeTrintaMinutos() throws Exception {
+	void tokenLevaSoOIdDoUsuarioEValeDezMinutos() throws Exception {
 		String resposta = cadastrar("Maria", CpfsDeTeste.gerar(10), "maria@exemplo.com", SENHA)
 				.andReturn().getResponse().getContentAsString();
 		String token = JsonPath.read(resposta, "$.token");
@@ -194,11 +198,10 @@ class AuthControllerTest {
 
 		assertThat(jwt.getSubject()).isEqualTo(usuarioId.toString());
 		assertThat(jwt.getClaims()).containsOnlyKeys("iss", "sub", "iat", "exp");
-		assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(30));
+		assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(10));
 	}
 
-	// ---------- rotas protegidas ----------
-	// GET /conta só é criada na etapa 3. Por enquanto, ela serve para ver se a segurança barra ou deixa passar.
+	// ---------- rotas protegidas (usando GET /conta) ----------
 
 	@Test
 	void rotaProtegidaSemTokenDevolve401() throws Exception {
@@ -243,9 +246,37 @@ class AuthControllerTest {
 		String token = JsonPath.read(cadastrar("Maria", CpfsDeTeste.gerar(11), "maria@exemplo.com", SENHA)
 				.andReturn().getResponse().getContentAsString(), "$.token");
 
-		// 404 e não 401: o token foi aceito, só a rota que ainda não existe.
 		mvc.perform(get("/conta").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.saldo").value(0.0));
+	}
+
+	// ---------- status da conta no login ----------
+
+	@Test
+	void contaBloqueadaFazLoginParaConsultar() throws Exception {
+		String cpf = CpfsDeTeste.gerar(12);
+		cadastrar("Maria", cpf, "maria@exemplo.com", SENHA).andExpect(status().isCreated());
+		mudarStatusDaConta(cpf, "BLOQUEADA");
+
+		login("maria@exemplo.com", SENHA)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.conta.status").value("BLOQUEADA"));
+	}
+
+	@Test
+	void contaEncerradaNaoFazLoginMasSoDescobreQuemSabeASenha() throws Exception {
+		String cpf = CpfsDeTeste.gerar(13);
+		cadastrar("Maria", cpf, "maria@exemplo.com", SENHA).andExpect(status().isCreated());
+		mudarStatusDaConta(cpf, "ENCERRADA");
+
+		login("maria@exemplo.com", SENHA)
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.title").value("Conta encerrada"));
+		// Com a senha errada, a resposta é a de sempre: não revela que a conta foi encerrada.
+		login("maria@exemplo.com", "senhaErrada999")
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.detail").value("E-mail/CPF ou senha incorretos."));
 	}
 
 	@Test
@@ -256,6 +287,13 @@ class AuthControllerTest {
 	}
 
 	// ---------- auxiliares ----------
+
+	private void mudarStatusDaConta(String cpf, String status) {
+		entityManager.flush();
+		entityManager.clear();
+		jdbc.update("UPDATE conta c JOIN usuario u ON u.id = c.usuario_id SET c.status = ? WHERE u.cpf = ?",
+				status, cpf);
+	}
 
 	private ResultActions cadastrar(String nome, String cpf, String email, String senha) throws Exception {
 		String corpo = """

@@ -1,15 +1,32 @@
 package br.com.vintembank;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Atalhos para montar as requisições de cadastro e login nos testes. */
+import com.jayway.jsonpath.JsonPath;
+
+/** Atalhos para montar as requisições da API nos testes. */
 public final class RequisicoesDeTeste {
 
+	public static final String SENHA_PADRAO = "senhaForte123";
+
 	private RequisicoesDeTeste() {
+	}
+
+	/** O que um teste precisa para agir como um usuário logado. */
+	public record Sessao(String token, long usuarioId, String numeroConta) {
+
+		public String bearer() {
+			return "Bearer " + token;
+		}
+
 	}
 
 	public static ResultActions cadastrar(MockMvc mvc, String nome, String cpf, String email, String senha)
@@ -20,11 +37,40 @@ public final class RequisicoesDeTeste {
 		return mvc.perform(post("/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(corpo));
 	}
 
+	/** Cadastra com a senha padrão e devolve o token, o id e o número da conta. */
+	public static Sessao cadastrarELogar(MockMvc mvc, String nome, String cpf, String email) throws Exception {
+		String resposta = cadastrar(mvc, nome, cpf, email, SENHA_PADRAO)
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		Number usuarioId = JsonPath.read(resposta, "$.usuario.id");
+		return new Sessao(JsonPath.read(resposta, "$.token"), usuarioId.longValue(),
+				JsonPath.read(resposta, "$.conta.numero"));
+	}
+
 	public static ResultActions login(MockMvc mvc, String identificador, String senha) throws Exception {
 		String corpo = """
 				{ "identificador": "%s", "senha": "%s" }
 				""".formatted(identificador, senha);
 		return mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(corpo));
+	}
+
+	public static ResultActions consultarConta(MockMvc mvc, Sessao sessao) throws Exception {
+		return mvc.perform(get("/conta").header(HttpHeaders.AUTHORIZATION, sessao.bearer()));
+	}
+
+	/**
+	 * @param chave Idempotency-Key; null para não enviar o cabeçalho
+	 * @param valor o valor como aparece no JSON, por exemplo "150.00"
+	 */
+	public static ResultActions depositar(MockMvc mvc, Sessao sessao, String chave, String valor) throws Exception {
+		MockHttpServletRequestBuilder requisicao = post("/depositos")
+				.header(HttpHeaders.AUTHORIZATION, sessao.bearer())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"valor\": " + valor + " }");
+		if (chave != null) {
+			requisicao.header("Idempotency-Key", chave);
+		}
+		return mvc.perform(requisicao);
 	}
 
 }

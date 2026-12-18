@@ -22,6 +22,7 @@ import br.com.vintembank.dto.UsuarioResponse;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.ConflitoException;
+import br.com.vintembank.exception.ContaEncerradaException;
 import br.com.vintembank.exception.LoginBloqueadoException;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.UsuarioRepository;
@@ -113,8 +114,13 @@ public class AuthService {
 
 		// Se a autenticação passou, o usuário existe e já está travado nesta transação.
 		Usuario usuario = encontrado.orElseThrow();
-		usuario.registrarLoginComSucesso();
 		Conta conta = contas.findByUsuarioId(usuario.getId()).orElseThrow();
+		// Só depois de conferir a senha: quem não sabe a senha não descobre que a conta foi encerrada.
+		// Conta BLOQUEADA entra normalmente, para consultar; o bloqueio vale para movimentar dinheiro.
+		if (conta.estaEncerrada()) {
+			throw new ContaEncerradaException();
+		}
+		usuario.registrarLoginComSucesso();
 
 		log.info("Login do usuário {}", usuario.getId());
 		return responder(usuario, conta);

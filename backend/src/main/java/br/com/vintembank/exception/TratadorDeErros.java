@@ -59,7 +59,27 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 		return ResponseEntity.badRequest().body(problema);
 	}
 
+	@ExceptionHandler(RequisicaoInvalidaException.class)
+	ResponseEntity<ProblemDetail> requisicaoInvalida(RequisicaoInvalidaException ex) {
+		return ResponseEntity.badRequest()
+				.body(problema(HttpStatus.BAD_REQUEST, "Requisição inválida", ex.getMessage()));
+	}
+
+	// ---------- 422: regra de negócio ----------
+
+	@ExceptionHandler(RegraDeNegocioException.class)
+	ResponseEntity<ProblemDetail> regraDeNegocio(RegraDeNegocioException ex) {
+		return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+				.body(problema(HttpStatus.UNPROCESSABLE_CONTENT, "Operação não permitida", ex.getMessage()));
+	}
+
 	// ---------- 401 e 403: autenticação e permissão ----------
+
+	@ExceptionHandler(ContaEncerradaException.class)
+	ResponseEntity<ProblemDetail> contaEncerrada(ContaEncerradaException ex) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN)
+				.body(problema(HttpStatus.FORBIDDEN, "Conta encerrada", ex.getMessage()));
+	}
 
 	@ExceptionHandler(BadCredentialsException.class)
 	ResponseEntity<ProblemDetail> credenciaisInvalidas(BadCredentialsException ex) {

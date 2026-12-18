@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import br.com.vintembank.exception.RegraDeNegocioException;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -71,6 +73,33 @@ public class Conta {
 
 	public StatusConta getStatus() {
 		return status;
+	}
+
+	// ---------- regras de movimentação ----------
+
+	/** Soma um valor ao saldo. Só funciona com a conta ATIVA. */
+	public void creditar(BigDecimal valor) {
+		garantirQuePodeMovimentar();
+		if (valor == null || valor.signum() <= 0) {
+			throw new IllegalArgumentException("O valor do crédito precisa ser positivo.");
+		}
+		saldo = saldo.add(valor);
+	}
+
+	/** Conta BLOQUEADA ainda pode ser consultada, mas não movimenta dinheiro. ENCERRADA, nada. */
+	public void garantirQuePodeMovimentar() {
+		switch (status) {
+		case ATIVA -> {
+			// tudo certo
+		}
+		case BLOQUEADA -> throw new RegraDeNegocioException(
+				"Sua conta está bloqueada. Depósitos e transferências estão suspensos.");
+		case ENCERRADA -> throw new RegraDeNegocioException("Esta conta foi encerrada.");
+		}
+	}
+
+	public boolean estaEncerrada() {
+		return status == StatusConta.ENCERRADA;
 	}
 
 }

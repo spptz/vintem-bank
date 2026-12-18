@@ -25,8 +25,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Cadastro de usuário, com conta criada automaticamente
 - [x] Login com JWT (por e-mail ou CPF)
 - [x] Limite de tentativas de login: 5 senhas erradas bloqueiam por 15 minutos
-- [ ] Consulta de saldo
-- [ ] Depósito simulado
+- [x] Consulta de saldo
+- [x] Depósito simulado (até R$ 10.000,00 por vez)
 - [ ] Transferência entre contas
 - [ ] Extrato com filtro por período e paginação
 
@@ -44,13 +44,15 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Dinheiro sem `double`:** os valores usam `BigDecimal` no Java e `DECIMAL(19,2)` no MySQL, para evitar erros de arredondamento.
 - **Transferência atômica:** débito, crédito e registro acontecem na mesma transação do banco. Se uma parte falha, tudo é desfeito.
 - **Controle de concorrência:** as duas contas são travadas antes da operação, sempre na mesma ordem, para proteger o saldo e reduzir o risco de deadlock.
-- **Idempotência:** cada operação leva uma chave única. Repetir a mesma requisição não cobra duas vezes.
-- **Histórico imutável:** transações e lançamentos nunca são editados nem apagados.
+- **Idempotência:** cada operação leva uma chave única no cabeçalho `Idempotency-Key` (o padrão usado por Stripe e Adyen). Repetir a requisição devolve o comprovante original, com o cabeçalho `Idempotent-Replayed: true`, sem cobrar de novo; a mesma chave com outros dados devolve 409. Repetições simultâneas também são seguras: a conta fica travada e a segunda espera a primeira.
+- **Histórico imutável:** transações e lançamentos nunca são editados nem apagados. As entidades usam `@Immutable` e os repositórios deles só têm `save` e `find`: código que tente apagar um lançamento nem compila.
+- **Status da conta:** conta `BLOQUEADA` faz login e consulta, mas não movimenta dinheiro; conta `ENCERRADA` não faz login.
+- **400 × 422:** 400 quando a requisição está malformada (valor negativo, 3 casas decimais, cabeçalho faltando); 422 quando ela está correta, mas uma regra de negócio impede (valor acima do teto, conta bloqueada).
 - **Conta de origem segura:** ela vem sempre do usuário autenticado, nunca do corpo da requisição.
-- **JWT sem dados pessoais:** o token leva só o id do usuário e vale 30 minutos. O conteúdo de um JWT pode ser lido por qualquer um; a assinatura só impede que seja alterado.
+- **JWT sem dados pessoais:** o token leva só o id do usuário e vale 10 minutos. O conteúdo de um JWT pode ser lido por qualquer um; a assinatura só impede que seja alterado.
 - **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
 - **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). O contador é do usuário, então erros pelo e-mail e pelo CPF somam juntos. A linha do usuário é travada durante o login (`SELECT ... FOR UPDATE`), para que tentativas simultâneas não escapem do limite; há um teste que dispara 20 senhas ao mesmo tempo. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos. Bancos reais combinam isso com limite por IP e verificação extra.
-- **Token não criptografado (sem JWE):** o JWT carrega só o id do usuário e trafega por HTTPS, então criptografá-lo protegeria pouco. O risco real é o roubo do token inteiro, reduzido pela validade curta e, na etapa 6, pela escolha de onde o front guarda o token.
+- **Token não criptografado (sem JWE):** o JWT carrega só o id do usuário e trafega por HTTPS, então criptografá-lo protegeria pouco. O risco real é o roubo do token inteiro, reduzido pela validade curta (10 minutos) e, na etapa 6, pela escolha de onde o front guarda o token.
 - **Número de conta com dígito verificador:** seis dígitos aleatórios e um dígito calculado por módulo 11 (ex.: `482913-1`), que pega erros de digitação.
 - **Erros padronizados:** todas as respostas de erro seguem o formato `ProblemDetail` (RFC 9457), com mensagens em português.
 
@@ -109,8 +111,8 @@ Documentação interativa (Swagger): `http://localhost:8080/swagger-ui.html`
 |---|---|---|
 | `POST` | `/auth/cadastro` | Cria o usuário e a conta, e devolve o token ✅ |
 | `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token; bloqueia após 5 erros ✅ |
-| `GET` | `/conta` | Mostra os dados e o saldo da conta |
-| `POST` | `/depositos` | Faz um depósito simulado |
+| `GET` | `/conta` | Mostra o número, o saldo e o status da conta ✅ |
+| `POST` | `/depositos` | Faz um depósito simulado (exige `Idempotency-Key`) ✅ |
 | `POST` | `/transferencias` | Transfere para outra conta |
 | `GET` | `/extrato` | Lista os lançamentos, com filtro por período |
 
@@ -171,7 +173,7 @@ Os testes usam Testcontainers: cada execução sobe um MySQL descartável no Doc
 - [x] Estrutura do projeto, Docker Compose e migrations
 - [x] Cadastro, login e JWT
 - [x] Limite de tentativas de login (etapa 2.1)
-- [ ] Depósito e saldo
+- [x] Depósito e saldo
 - [ ] Transferência, com testes de concorrência
 - [ ] Extrato
 - [ ] Front-end: login e tela inicial, com refresh token com rotação

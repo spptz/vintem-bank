@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,7 +27,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@EnableConfigurationProperties({ JwtProperties.class, LoginProperties.class })
 public class SegurancaConfig {
 
 	private static final String[] ROTAS_DO_SWAGGER = { "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**" };

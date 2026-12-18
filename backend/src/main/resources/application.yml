@@ -40,12 +40,15 @@ vintem:
   jwt:
     # Vazio de propósito: sem JWT_SECRET, a API não sobe e explica o motivo.
     segredo: ${JWT_SECRET:}
-    expiracao: ${JWT_EXPIRACAO:30m}
+    expiracao: ${JWT_EXPIRACAO:10m}
     emissor: vintem-bank
   login:
     # Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
     tentativas-maximas: 5
     tempo-de-bloqueio: 15m
+  deposito:
+    # Maior valor aceito num único depósito simulado.
+    valor-maximo: 10000.00
 
 springdoc:
   swagger-ui:
