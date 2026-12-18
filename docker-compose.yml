@@ -1,0 +1,25 @@
+# Ambiente de desenvolvimento do Vintém Bank.
+# Os valores vêm do arquivo .env (copie de .env.example). Ele fica fora do Git.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: vintem-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-vintem_bank}
+      MYSQL_USER: ${DB_USER:?defina DB_USER no arquivo .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?defina DB_ROOT_PASSWORD no arquivo .env}
+      TZ: UTC
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:

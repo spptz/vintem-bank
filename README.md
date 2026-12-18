@@ -12,7 +12,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 | Camada | Tecnologias |
 |---|---|
-| Back-end | Java 21, Spring Boot, Spring Data JPA, Spring Security (JWT), Flyway |
+| Back-end | Java 25 (LTS), Spring Boot, Spring Data JPA, Spring Security (JWT), Flyway |
 | Front-end | React, TypeScript, Vite, React Router |
 | Banco de dados | MySQL |
 | Testes | JUnit, Mockito, Testcontainers |
@@ -115,7 +115,43 @@ vintem-bank/
 
 ## Como rodar
 
-As instruções entram aqui quando a primeira etapa estiver pronta.
+### Pré-requisitos
+
+- Java 25 (LTS)
+- Docker Desktop (com a virtualização ligada na BIOS)
+- Não precisa instalar o Maven: o projeto usa o Maven Wrapper (`mvnw`), que baixa a versão certa sozinho.
+
+### Passo a passo
+
+1. Copie o arquivo de variáveis e troque as senhas:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Suba o MySQL:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Rode a API (na pasta `backend`):
+
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run      # no Windows (PowerShell/CMD): .\mvnw.cmd spring-boot:run
+   ```
+
+   Ao subir, o Flyway cria as tabelas automaticamente. A API fica em `http://localhost:8080`.
+
+### Testes
+
+```bash
+cd backend
+./mvnw test
+```
+
+Os testes usam Testcontainers: cada execução sobe um MySQL descartável no Docker. Sem Docker, eles são pulados.
 
 ## Etapas
 
