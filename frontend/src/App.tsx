@@ -5,10 +5,10 @@ import { LayoutAcesso } from './layouts/LayoutAcesso'
 import { LayoutApp } from './layouts/LayoutApp'
 import { Cadastro } from './pages/Cadastro'
 import { Comprovante } from './pages/Comprovante'
-import { EmBreve } from './pages/EmBreve'
 import { Entrar } from './pages/Entrar'
 import { Extrato } from './pages/Extrato'
 import { Inicio } from './pages/Inicio'
+import { Movimentar } from './pages/Movimentar'
 import { NaoEncontrada } from './pages/NaoEncontrada'
 
 /**
@@ -32,7 +32,7 @@ export default function App() {
               <Route path="/" element={<Inicio />} />
               <Route path="/extrato" element={<Extrato />} />
               <Route path="/comprovantes/:id" element={<Comprovante />} />
-              <Route path="/transferir" element={<EmBreve titulo="Transferir" />} />
+              <Route path="/transferir" element={<Movimentar />} />
             </Route>
           </Route>
 

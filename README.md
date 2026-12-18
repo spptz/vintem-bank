@@ -6,7 +6,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end complete (152 automated tests); front end in progress.
+**Status:** back end (152 automated tests) and front end complete; deployment in progress.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -249,7 +249,7 @@ There are 152 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Rotating refresh tokens
 - [x] Front end: sign-up and login, with silent session renewal
 - [x] Front end: home screen (balance and latest entries)
-- [ ] Front end: statement and transfers
+- [x] Front end: statement and transfers
 - [ ] Deployment, with enforced HTTPS and security headers
 
 ## Author

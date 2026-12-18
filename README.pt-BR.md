@@ -6,7 +6,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end concluído (152 testes automatizados); front-end em desenvolvimento.
+**Status:** back-end (152 testes automatizados) e front-end concluídos; deploy em andamento.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -247,7 +247,7 @@ São 152 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Refresh token com rotação
 - [x] Front-end: cadastro e login, com renovação silenciosa da sessão
 - [x] Front-end: tela inicial (saldo e últimos lançamentos)
-- [ ] Front-end: extrato e transferência
+- [x] Front-end: extrato e transferência
 - [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 
 ## Autor

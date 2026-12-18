@@ -1,20 +1,37 @@
 import type { ReactNode } from 'react'
 import type { Comprovante, Titular } from '../api/tipos'
 import { formatarDataHoraCompleta, formatarMoeda } from '../util/formato'
-import { IconeEntrada, IconeTransferir } from './Icones'
+import { IconeCheck, IconeEntrada, IconeTransferir } from './Icones'
 
 /**
  * Comprovante de uma transação. Usado ao abrir um lançamento do extrato
  * e no fim de uma transferência ou depósito.
  */
-export function CartaoComprovante({ comprovante, titulo }: { comprovante: Comprovante; titulo?: string }) {
+interface CartaoComprovanteProps {
+  comprovante: Comprovante
+  titulo?: string
+  /** Logo depois da operação: ícone de "feito" em verde. */
+  sucesso?: boolean
+}
+
+export function CartaoComprovante({ comprovante, titulo, sucesso = false }: CartaoComprovanteProps) {
   const deposito = comprovante.tipo === 'DEPOSITO'
 
   return (
     <article className="overflow-hidden rounded-xl border border-borda bg-white">
       <header className="border-b border-dashed border-borda px-6 pt-7 pb-6 text-center">
-        <span className="mx-auto grid size-12 place-items-center rounded-full bg-azul-claro text-azul">
-          {deposito ? <IconeEntrada className="size-6" /> : <IconeTransferir className="size-6" />}
+        <span
+          className={`mx-auto grid size-12 place-items-center rounded-full ${
+            sucesso ? 'bg-verde/10 text-verde' : 'bg-azul-claro text-azul'
+          }`}
+        >
+          {sucesso ? (
+            <IconeCheck className="size-6" />
+          ) : deposito ? (
+            <IconeEntrada className="size-6" />
+          ) : (
+            <IconeTransferir className="size-6" />
+          )}
         </span>
         <h2 className="mt-3 text-lg font-semibold">{titulo ?? (deposito ? 'Depósito' : 'Transferência')}</h2>
         <p className="mt-2 font-titulo text-4xl font-semibold tracking-[-0.015em]">{formatarMoeda(comprovante.valor)}</p>

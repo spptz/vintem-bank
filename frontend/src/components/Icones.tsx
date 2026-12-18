@@ -65,6 +65,12 @@ export const IconeEntrada = (p: P) => (
   </Icone>
 )
 
+export const IconeCheck = (p: P) => (
+  <Icone {...p}>
+    <path d="M5 12.5 10 17.5 19 7" />
+  </Icone>
+)
+
 export const IconeSaida = (p: P) => (
   <Icone {...p}>
     <path d="M7 17 17 7M9 7h8v8" />

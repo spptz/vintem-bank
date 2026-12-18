@@ -105,6 +105,21 @@ export function Inicio() {
         <Atalho para="/extrato" icone={<IconeExtrato />} rotulo="Extrato" />
       </div>
 
+      {conta.dados?.status === 'ATIVA' && conta.dados.saldo === 0 && (
+        <div className="mt-6 px-5 sm:px-8 lg:mt-0 lg:px-0">
+          <Link
+            to="/transferir?aba=depositar"
+            className="flex items-center justify-between gap-4 rounded-xl border border-cobre/40 bg-cobre-claro px-5 py-4 transition-colors hover:border-cobre"
+          >
+            <span>
+              <span className="block font-semibold">Sua conta está zerada</span>
+              <span className="block text-sm text-tinta-suave">Faça um depósito simulado para começar a testar.</span>
+            </span>
+            <span className="shrink-0 font-semibold text-azul">Depositar</span>
+          </Link>
+        </div>
+      )}
+
       {conta.dados?.status === 'BLOQUEADA' && (
         <div className="mt-6 px-5 sm:px-8 lg:mt-0 lg:px-0">
           <Alerta tipo="info">Sua conta está bloqueada: você pode consultar, mas não pode movimentar.</Alerta>
