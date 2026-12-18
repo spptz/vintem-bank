@@ -46,7 +46,9 @@ export async function requisitar<T>(caminho: string, opcoes: OpcoesDeRequisicao 
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
       credentials: 'same-origin',
     })
-  } catch {
+  } catch (erro) {
+    // Pedido cancelado de propósito (a tela fechou): repassa o erro original.
+    if (resto.signal?.aborted) throw erro
     throw new ErroDaApi(0, 'Não foi possível falar com o servidor. Confira sua conexão e tente de novo.')
   }
 

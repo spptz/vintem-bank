@@ -1,18 +1,52 @@
-import { useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import type { Conta, ExtratoResponse, ItemDoExtrato } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
-import { Botao } from '../components/Botao'
+import { Alerta } from '../components/Alerta'
+import {
+  IconeEntrada,
+  IconeExtrato,
+  IconeOlho,
+  IconeOlhoFechado,
+  IconeSaida,
+  IconeSair,
+  IconeTransferir,
+} from '../components/Icones'
 import { Logo } from '../components/Logo'
+import { useDados } from '../hooks/useDados'
+import { useSaldoOculto } from '../hooks/useSaldoOculto'
+import { diaEmBrasilia, formatarDataHora, formatarMoeda, formatarMovimento, saudacao, umAnoAntes } from '../util/formato'
 
-/** Página provisória: na parte 6.3 ela ganha saldo, lançamentos e navegação. */
+const QUANTOS_LANCAMENTOS = 5
+const OCULTO = 'R$ ••••••'
+
 export function Inicio() {
-  const { estado, sair } = useAuth()
+  const { estado, sair, requisitarAutenticado } = useAuth()
+  const [saldoOculto, setSaldoOculto] = useSaldoOculto()
   const [saindo, setSaindo] = useState(false)
 
-  // <RotaProtegida> garante que só chegamos aqui autenticados;
-  // esta checagem é para o TypeScript saber disso também.
+  // useCallback mantém a mesma função entre renders; sem ele, useDados
+  // veria uma "nova" busca a cada render e buscaria sem parar.
+  const buscarConta = useCallback(
+    (sinal: AbortSignal) => requisitarAutenticado<Conta>('/conta', { signal: sinal }),
+    [requisitarAutenticado],
+  )
+  const buscarLancamentos = useCallback(
+    (sinal: AbortSignal) => {
+      // Os mais recentes do último ano (o maior período que a API aceita).
+      const inicio = umAnoAntes(diaEmBrasilia())
+      return requisitarAutenticado<ExtratoResponse>(`/extrato?inicio=${inicio}&tamanho=${QUANTOS_LANCAMENTOS}`, {
+        signal: sinal,
+      })
+    },
+    [requisitarAutenticado],
+  )
+  const conta = useDados(buscarConta)
+  const extrato = useDados(buscarLancamentos)
+
   if (estado.fase !== 'autenticado') return null
-  const { usuario, conta } = estado
-  const primeiroNome = usuario.nome.split(' ')[0]
+  const primeiroNome = estado.usuario.nome.split(' ')[0]
+  const { agencia, numero } = estado.conta
 
   async function aoSair() {
     setSaindo(true)
@@ -20,48 +54,164 @@ export function Inicio() {
   }
 
   return (
-    <div className="min-h-dvh">
-      <header className="bg-marinho">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-8">
+    <div className="lg:space-y-6">
+      {/* Saldo */}
+      <section className="bg-marinho px-5 pt-5 pb-20 text-white sm:px-8 lg:rounded-2xl lg:p-8">
+        <div className="flex items-center justify-between lg:hidden">
           <Logo claro />
-          <Botao
-            variante="fantasma"
-            carregando={saindo}
+          <button
+            type="button"
             onClick={aoSair}
-            className="h-10 px-4 text-white hover:bg-white/10"
+            disabled={saindo}
+            className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-sobre-marinho hover:bg-white/10 hover:text-white"
           >
+            <IconeSair className="size-4" />
             Sair
-          </Botao>
+          </button>
         </div>
-        <div className="mx-auto max-w-5xl px-5 pt-6 pb-10 sm:px-8">
-          <p className="text-sobre-marinho">Olá,</p>
-          <h1 className="text-3xl font-semibold text-white">{primeiroNome}</h1>
-        </div>
-      </header>
 
-      <main className="mx-auto -mt-6 max-w-5xl px-5 sm:px-8">
-        <section className="rounded-xl border border-borda bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">Sua conta</h2>
-          <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Dado rotulo="Agência" valor={conta.agencia} />
-            <Dado rotulo="Conta" valor={conta.numero} />
-            <Dado rotulo="Status" valor={conta.status === 'ATIVA' ? 'Ativa' : conta.status === 'BLOQUEADA' ? 'Bloqueada' : 'Encerrada'} />
-            <Dado rotulo="CPF" valor={usuario.cpfMascarado} />
-          </dl>
-        </section>
-        <p className="mt-6 text-sm text-tinta-suave">
-          Saldo e últimos lançamentos chegam na próxima parte.
+        <h1 className="mt-7 text-2xl font-semibold lg:mt-0">
+          {saudacao()}, {primeiroNome}
+        </h1>
+
+        <div className="mt-6 flex items-center gap-1">
+          <p className="text-sm text-sobre-marinho">Saldo disponível</p>
+          <button
+            type="button"
+            onClick={() => setSaldoOculto((o) => !o)}
+            aria-pressed={saldoOculto}
+            aria-label="Ocultar valores"
+            className="grid size-9 place-items-center rounded-full text-sobre-marinho hover:bg-white/10 hover:text-white"
+          >
+            {saldoOculto ? <IconeOlhoFechado /> : <IconeOlho />}
+          </button>
+        </div>
+
+        <div className="mt-1 min-h-12" aria-live="polite">
+          {conta.carregando && !conta.dados ? (
+            <div className="h-11 w-56 animate-pulse rounded-lg bg-white/10" role="status">
+              <span className="sr-only">Carregando saldo…</span>
+            </div>
+          ) : conta.erro && !conta.dados ? (
+            <ErroEmLinha mensagem="Não foi possível carregar o saldo." aoTentar={conta.recarregar} claro />
+          ) : conta.dados ? (
+            <p className="font-titulo text-[40px] leading-tight font-semibold tracking-[-0.015em]">
+              {saldoOculto ? OCULTO : formatarMoeda(conta.dados.saldo)}
+            </p>
+          ) : null}
+        </div>
+
+        <p className="mt-3 text-sm text-sobre-marinho tabular-nums">
+          Agência {agencia} · Conta {numero}
         </p>
-      </main>
+      </section>
+
+      {/* Atalhos */}
+      <div className="relative -mt-12 grid grid-cols-2 gap-3 px-5 sm:px-8 lg:mt-0 lg:px-0">
+        <Atalho para="/transferir" icone={<IconeTransferir />} rotulo="Transferir" />
+        <Atalho para="/extrato" icone={<IconeExtrato />} rotulo="Extrato" />
+      </div>
+
+      {conta.dados?.status === 'BLOQUEADA' && (
+        <div className="mt-6 px-5 sm:px-8 lg:mt-0 lg:px-0">
+          <Alerta tipo="info">Sua conta está bloqueada: você pode consultar, mas não pode movimentar.</Alerta>
+        </div>
+      )}
+
+      {/* Últimos lançamentos */}
+      <section className="mx-5 mt-6 rounded-xl border border-borda bg-white sm:mx-8 lg:mx-0 lg:mt-0">
+        <div className="flex items-center justify-between px-5 pt-5 pb-2">
+          <h2 className="text-lg font-semibold">Últimos lançamentos</h2>
+          <Link to="/extrato" className="text-sm font-semibold text-azul hover:underline">
+            Ver extrato
+          </Link>
+        </div>
+
+        {extrato.carregando && !extrato.dados ? (
+          <EsqueletoDaLista />
+        ) : extrato.erro && !extrato.dados ? (
+          <div className="px-5 pb-6">
+            <ErroEmLinha mensagem="Não foi possível carregar os lançamentos." aoTentar={extrato.recarregar} />
+          </div>
+        ) : extrato.dados && extrato.dados.itens.length === 0 ? (
+          <div className="px-5 pt-4 pb-8 text-center">
+            <p className="font-medium">Nenhum lançamento ainda</p>
+            <p className="mt-1 text-sm text-tinta-suave">Depósitos e transferências vão aparecer aqui.</p>
+          </div>
+        ) : extrato.dados ? (
+          <ul className="divide-y divide-borda px-5 pb-2">
+            {extrato.dados.itens.map((item) => (
+              <LinhaDeLancamento key={item.lancamentoId} item={item} oculto={saldoOculto} />
+            ))}
+          </ul>
+        ) : null}
+      </section>
     </div>
   )
 }
 
-function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
+function Atalho({ para, icone, rotulo }: { para: string; icone: ReactNode; rotulo: string }) {
   return (
-    <div>
-      <dt className="text-sm text-tinta-suave">{rotulo}</dt>
-      <dd className="mt-0.5 font-medium tabular-nums">{valor}</dd>
+    <Link
+      to={para}
+      className="flex items-center gap-3 rounded-xl border border-borda bg-white p-4 shadow-sm transition-colors hover:border-azul/40"
+    >
+      <span className="grid size-10 place-items-center rounded-full bg-azul-claro text-azul">{icone}</span>
+      <span className="font-semibold">{rotulo}</span>
+    </Link>
+  )
+}
+
+function LinhaDeLancamento({ item, oculto }: { item: ItemDoExtrato; oculto: boolean }) {
+  const entrada = item.tipo === 'CREDITO'
+  return (
+    <li className="flex items-center gap-3 py-3.5">
+      <span
+        className={`grid size-10 shrink-0 place-items-center rounded-full ${
+          entrada ? 'bg-verde/10 text-verde' : 'bg-fundo text-tinta-suave'
+        }`}
+      >
+        {entrada ? <IconeEntrada /> : <IconeSaida />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{item.descricao}</p>
+        <p className="text-sm text-tinta-suave">{formatarDataHora(item.dataHora)}</p>
+      </div>
+      <p className={`shrink-0 font-semibold tabular-nums ${entrada ? 'text-verde' : 'text-tinta'}`}>
+        {oculto ? '••••' : formatarMovimento(item.valor, entrada)}
+      </p>
+    </li>
+  )
+}
+
+function EsqueletoDaLista() {
+  return (
+    <ul className="px-5 pb-2" role="status" aria-label="Carregando lançamentos">
+      {[1, 2, 3].map((i) => (
+        <li key={i} className="flex animate-pulse items-center gap-3 py-3.5">
+          <span className="size-10 rounded-full bg-fundo" />
+          <span className="flex-1 space-y-2">
+            <span className="block h-3.5 w-2/3 rounded bg-fundo" />
+            <span className="block h-3 w-1/3 rounded bg-fundo" />
+          </span>
+          <span className="h-3.5 w-20 rounded bg-fundo" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ErroEmLinha({ mensagem, aoTentar, claro = false }: { mensagem: string; aoTentar: () => void; claro?: boolean }) {
+  return (
+    <div role="alert" className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${claro ? 'text-sobre-marinho' : 'text-erro'}`}>
+      <span>{mensagem}</span>
+      <button
+        type="button"
+        onClick={aoTentar}
+        className={`font-semibold underline underline-offset-2 ${claro ? 'text-white' : 'text-azul'}`}
+      >
+        Tentar de novo
+      </button>
     </div>
   )
 }

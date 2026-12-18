@@ -2,7 +2,9 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { RotaProtegida, SomenteVisitante } from './auth/Guardas'
 import { LayoutAcesso } from './layouts/LayoutAcesso'
+import { LayoutApp } from './layouts/LayoutApp'
 import { Cadastro } from './pages/Cadastro'
+import { EmBreve } from './pages/EmBreve'
 import { Entrar } from './pages/Entrar'
 import { Inicio } from './pages/Inicio'
 import { NaoEncontrada } from './pages/NaoEncontrada'
@@ -24,7 +26,11 @@ export default function App() {
           </Route>
 
           <Route element={<RotaProtegida />}>
-            <Route path="/" element={<Inicio />} />
+            <Route element={<LayoutApp />}>
+              <Route path="/" element={<Inicio />} />
+              <Route path="/extrato" element={<EmBreve titulo="Extrato" />} />
+              <Route path="/transferir" element={<EmBreve titulo="Transferir" />} />
+            </Route>
           </Route>
 
           <Route path="*" element={<NaoEncontrada />} />

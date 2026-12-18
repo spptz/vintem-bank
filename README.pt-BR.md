@@ -246,7 +246,7 @@ São 152 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Extrato
 - [x] Refresh token com rotação
 - [x] Front-end: cadastro e login, com renovação silenciosa da sessão
-- [ ] Front-end: tela inicial (saldo e últimos lançamentos)
+- [x] Front-end: tela inicial (saldo e últimos lançamentos)
 - [ ] Front-end: extrato e transferência
 - [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 

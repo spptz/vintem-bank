@@ -57,7 +57,7 @@ function IlustracaoDeLancamentos() {
   return (
     <div aria-hidden="true" className="mt-10 rounded-xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-sm">
       <p className="text-sm text-sobre-marinho">Saldo disponível</p>
-      <p className="mt-1 font-titulo text-3xl font-semibold tabular-nums">R$ 2.480,00</p>
+      <p className="mt-1 font-titulo text-3xl font-semibold">R$ 2.480,00</p>
       <ul className="mt-5 divide-y divide-white/10">
         {itens.map((item) => (
           <li key={item.titulo} className="flex items-center justify-between py-3 text-sm">

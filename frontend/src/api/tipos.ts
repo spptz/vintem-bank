@@ -40,6 +40,33 @@ export interface LoginRequest {
   senha: string
 }
 
+export type TipoLancamento = 'CREDITO' | 'DEBITO'
+
+/** Um item de GET /extrato. */
+export interface ItemDoExtrato {
+  lancamentoId: number
+  /** Para reabrir o comprovante em GET /transacoes/{id}. */
+  transacaoId: number
+  /** Data ISO-8601 em UTC. */
+  dataHora: string
+  tipo: TipoLancamento
+  descricao: string
+  valor: number
+  saldoApos: number
+  /** A outra pessoa da transferência; null em depósitos. */
+  contraparte: { nome: string; conta: string } | null
+}
+
+export interface ExtratoResponse {
+  itens: ItemDoExtrato[]
+  pagina: number
+  tamanho: number
+  totalItens: number
+  totalPaginas: number
+  /** Datas AAAA-MM-DD, no horário de Brasília. */
+  periodo: { inicio: string; fim: string }
+}
+
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */
 export interface Problema {
   type?: string

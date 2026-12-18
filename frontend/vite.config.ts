@@ -10,8 +10,9 @@ export default defineConfig({
     // Em desenvolvimento, o Vite repassa /api para o Spring Boot.
     // Para o navegador tudo vem da mesma origem (localhost:5173): o cookie
     // de sessão funciona e não precisamos liberar CORS no back-end.
+    // Outra API (ex.: outra porta) com: API_URL=http://localhost:8081 npm run dev
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api': process.env.API_URL ?? 'http://localhost:8080',
     },
   },
 })

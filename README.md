@@ -248,7 +248,7 @@ There are 152 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Account statement
 - [x] Rotating refresh tokens
 - [x] Front end: sign-up and login, with silent session renewal
-- [ ] Front end: home screen (balance and latest entries)
+- [x] Front end: home screen (balance and latest entries)
 - [ ] Front end: statement and transfers
 - [ ] Deployment, with enforced HTTPS and security headers
 
