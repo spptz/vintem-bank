@@ -17,7 +17,9 @@ import br.com.vintembank.entity.Endereco;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.ConflitoException;
 import br.com.vintembank.exception.ContaEncerradaException;
+import br.com.vintembank.exception.LoginBloqueadoException;
 import br.com.vintembank.exception.RequisicaoInvalidaException;
+import br.com.vintembank.exception.SenhaIncorretaException;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.EnderecoRepository;
 import br.com.vintembank.repository.UsuarioRepository;
@@ -37,14 +39,16 @@ public class PerfilService {
 	private final ContaRepository contas;
 	private final EnderecoRepository enderecos;
 	private final ExtratoService extrato;
+	private final TentativasDeSenha tentativas;
 	private final Clock relogio;
 
 	public PerfilService(UsuarioRepository usuarios, ContaRepository contas, EnderecoRepository enderecos,
-			ExtratoService extrato, Clock relogio) {
+			ExtratoService extrato, TentativasDeSenha tentativas, Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.enderecos = enderecos;
 		this.extrato = extrato;
+		this.tentativas = tentativas;
 		this.relogio = relogio;
 	}
 
@@ -55,26 +59,42 @@ public class PerfilService {
 
 	/**
 	 * Altera o nome, o e-mail ou os dois; o que vier null fica como está.
-	 * O e-mail também é o login, então continua único. Se duas pessoas pedirem o mesmo e-mail
-	 * ao mesmo tempo, o UNIQUE do banco barra a segunda, e ela também recebe 409.
+	 *
+	 * O e-mail também é o login. Por isso trocá-lo pede a senha (quem pegar um celular desbloqueado não
+	 * toma o login para si) e ele continua único. Se duas pessoas pedirem o mesmo e-mail ao mesmo tempo,
+	 * o UNIQUE do banco barra a segunda, e ela também recebe 409.
+	 *
+	 * noRollbackFor: com a senha errada, o contador de tentativas precisa ficar salvo.
 	 */
-	@Transactional
+	@Transactional(noRollbackFor = { SenhaIncorretaException.class, LoginBloqueadoException.class })
 	public PerfilResponse alterar(Long usuarioId, AlterarPerfilRequest pedido) {
 		if (pedido.nome() == null && pedido.email() == null) {
 			throw new RequisicaoInvalidaException("Informe o nome ou o e-mail para alterar.");
 		}
 		Usuario usuario = travarParaAlterar(usuarioId);
+		// Tudo o que pode dar errado vem antes do nome: se a senha não conferir, nada do pedido é salvo.
 		if (pedido.email() != null) {
-			String email = Normalizacao.email(pedido.email());
-			if (usuarios.existsByEmailAndIdNot(email, usuarioId)) {
-				throw new ConflitoException("Já existe uma conta com este e-mail.");
-			}
-			usuario.alterarEmail(email);
+			alterarEmail(usuario, Normalizacao.email(pedido.email()), pedido.senhaAtual());
 		}
 		if (pedido.nome() != null) {
 			usuario.alterarNome(pedido.nome());
 		}
 		return responder(usuario);
+	}
+
+	private void alterarEmail(Usuario usuario, String email, String senhaAtual) {
+		if (email.equals(usuario.getEmail())) {
+			return; // não mudou, então não há o que confirmar
+		}
+		if (senhaAtual == null || senhaAtual.isBlank()) {
+			throw new RequisicaoInvalidaException("Informe a senha atual para trocar o e-mail.");
+		}
+		// A senha vem antes da busca: sem ela, ninguém usa esta rota para descobrir quem tem cadastro.
+		tentativas.conferirSenha(usuario, senhaAtual, "senhaAtual");
+		if (usuarios.existsByEmailAndIdNot(email, usuario.getId())) {
+			throw new ConflitoException("Já existe uma conta com este e-mail.");
+		}
+		usuario.alterarEmail(email);
 	}
 
 	@Transactional

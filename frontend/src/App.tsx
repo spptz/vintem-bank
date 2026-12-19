@@ -10,6 +10,10 @@ import { Extrato } from './pages/Extrato'
 import { Inicio } from './pages/Inicio'
 import { Movimentar } from './pages/Movimentar'
 import { NaoEncontrada } from './pages/NaoEncontrada'
+import { DadosPessoais } from './pages/perfil/DadosPessoais'
+import { Perfil } from './pages/perfil/Perfil'
+import { Privacidade } from './pages/perfil/Privacidade'
+import { Seguranca } from './pages/perfil/Seguranca'
 
 /**
  * Mapa de rotas. Rotas sem `path` são "de layout": envolvem as filhas
@@ -33,6 +37,10 @@ export default function App() {
               <Route path="/extrato" element={<Extrato />} />
               <Route path="/comprovantes/:id" element={<Comprovante />} />
               <Route path="/transferir" element={<Movimentar />} />
+              <Route path="/perfil" element={<Perfil />} />
+              <Route path="/perfil/dados" element={<DadosPessoais />} />
+              <Route path="/perfil/seguranca" element={<Seguranca />} />
+              <Route path="/perfil/privacidade" element={<Privacidade />} />
             </Route>
           </Route>
 

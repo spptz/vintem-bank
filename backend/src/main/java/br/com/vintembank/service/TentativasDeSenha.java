@@ -5,11 +5,13 @@ import java.time.Instant;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import br.com.vintembank.config.LoginProperties;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.LoginBloqueadoException;
+import br.com.vintembank.exception.SenhaIncorretaException;
 
 /**
  * O limite de senhas erradas, compartilhado entre o login e as operações que pedem a senha de novo.
@@ -25,9 +27,25 @@ public class TentativasDeSenha {
 	private static final Logger log = LoggerFactory.getLogger(TentativasDeSenha.class);
 
 	private final LoginProperties regras;
+	private final PasswordEncoder passwordEncoder;
 
-	public TentativasDeSenha(LoginProperties regras) {
+	public TentativasDeSenha(LoginProperties regras, PasswordEncoder passwordEncoder) {
 		this.regras = regras;
+		this.passwordEncoder = passwordEncoder;
+	}
+
+	/**
+	 * Confere a senha de quem já está logado, antes de uma operação sensível.
+	 *
+	 * @param campo o campo do formulário em que a senha foi digitada, para o front mostrar o erro nele
+	 */
+	public void conferirSenha(Usuario usuario, String senha, String campo) {
+		garantirQuePodeTentar(usuario);
+		if (!passwordEncoder.matches(senha, usuario.getSenhaHash())) {
+			registrarFalha(usuario);
+			throw new SenhaIncorretaException(campo);
+		}
+		usuario.registrarLoginComSucesso();
 	}
 
 	/** Durante o bloqueio, recusa sem nem conferir a senha. */

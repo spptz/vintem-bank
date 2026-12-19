@@ -1,34 +1,25 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
-import { ErroDaApi } from '../api/cliente'
 import type { CadastroRequest } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
 import { Botao } from '../components/Botao'
+import { CampoSenha } from '../components/CampoSenha'
 import { CampoTexto } from '../components/CampoTexto'
+import { useEnvio } from '../hooks/useEnvio'
 import { cpfValido, formatarCpf } from '../util/cpf'
+import { erroNaSenhaNova, erroNoEmail, erroNoNome } from '../util/validacao'
 
 type Erros = Partial<Record<keyof CadastroRequest, string>>
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 /** As mesmas regras do CadastroRequest no back-end, para avisar antes de enviar. */
 function validar(dados: CadastroRequest): Erros {
-  const erros: Erros = {}
-  if (!dados.nome.trim()) erros.nome = 'Informe o nome.'
-  else if (dados.nome.trim().length > 120) erros.nome = 'O nome pode ter no máximo 120 caracteres.'
-
-  if (!dados.cpf) erros.cpf = 'Informe o CPF.'
-  else if (!cpfValido(dados.cpf)) erros.cpf = 'CPF inválido.'
-
-  if (!dados.email.trim()) erros.email = 'Informe o e-mail.'
-  else if (!EMAIL.test(dados.email.trim())) erros.email = 'E-mail inválido.'
-
-  if (!dados.senha) erros.senha = 'Informe a senha.'
-  else if (dados.senha.length < 8 || dados.senha.length > 72) erros.senha = 'A senha deve ter entre 8 e 72 caracteres.'
-  else if (!/\p{L}/u.test(dados.senha) || !/\d/.test(dados.senha))
-    erros.senha = 'A senha deve ter pelo menos uma letra e um número.'
-  return erros
+  return {
+    nome: erroNoNome(dados.nome),
+    cpf: !dados.cpf ? 'Informe o CPF.' : cpfValido(dados.cpf) ? undefined : 'CPF inválido.',
+    email: erroNoEmail(dados.email),
+    senha: erroNaSenhaNova(dados.senha),
+  }
 }
 
 export function Cadastro() {
@@ -36,35 +27,20 @@ export function Cadastro() {
 
   // Um único estado com o formulário inteiro, tipado pelo próprio CadastroRequest.
   const [dados, setDados] = useState<CadastroRequest>({ nome: '', cpf: '', email: '', senha: '' })
-  const [erros, setErros] = useState<Erros>({})
-  const [erro, setErro] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
+  const { enviando, erro, erros, enviar, limparErro } = useEnvio()
 
   function alterar(campo: keyof CadastroRequest, valor: string) {
     setDados((atual) => ({ ...atual, [campo]: valor }))
     // Some com o erro do campo assim que a pessoa começa a corrigi-lo.
-    setErros((atual) => ({ ...atual, [campo]: undefined }))
+    limparErro(campo)
   }
 
-  async function aoEnviar(evento: SubmitEvent<HTMLFormElement>) {
+  function aoEnviar(evento: SubmitEvent<HTMLFormElement>) {
     evento.preventDefault()
-    const encontrados = validar(dados)
-    setErros(encontrados)
-    setErro(null)
-    if (Object.keys(encontrados).length > 0) return
-
-    setEnviando(true)
-    try {
-      await cadastrar({ ...dados, nome: dados.nome.trim(), email: dados.email.trim() })
-    } catch (e) {
-      if (e instanceof ErroDaApi) {
-        setErro(e.message)
-        setErros(e.campos)
-      } else {
-        setErro('Algo deu errado. Tente de novo.')
-      }
-      setEnviando(false)
-    }
+    // Deu certo: a sessão vira "autenticado" e <SomenteVisitante> redireciona.
+    void enviar(validar(dados), () =>
+      cadastrar({ ...dados, nome: dados.nome.trim(), email: dados.email.trim() }),
+    )
   }
 
   return (
@@ -103,10 +79,9 @@ export function Cadastro() {
           onChange={(e) => alterar('email', e.target.value)}
           erro={erros.email}
         />
-        <CampoTexto
+        <CampoSenha
           rotulo="Senha"
           name="senha"
-          type="password"
           autoComplete="new-password"
           maxLength={72}
           value={dados.senha}

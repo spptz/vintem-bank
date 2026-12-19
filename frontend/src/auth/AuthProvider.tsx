@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ErroDaApi, requisitar, type OpcoesDeRequisicao } from '../api/cliente'
-import type { AuthResponse, CadastroRequest, LoginRequest } from '../api/tipos'
+import type { AuthResponse, CadastroRequest, LoginRequest, Usuario } from '../api/tipos'
 import { AuthContext, type EstadoDaSessao, type ValorDaAuth } from './contexto'
 
 const AVISO_SESSAO_ENCERRADA = 'Sua sessão terminou. Entre de novo para continuar.'
@@ -103,11 +103,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [aplicar, renovar, encerrarLocalmente],
   )
 
+  const encerrarConta = useCallback(
+    async (senha: string) => {
+      await requisitarAutenticado<void>('/auth/encerrar-conta', { method: 'POST', corpo: { senha } })
+      encerrarLocalmente('Sua conta foi encerrada. Obrigado por usar o Vintém Bank.')
+    },
+    [requisitarAutenticado, encerrarLocalmente],
+  )
+
+  const atualizarUsuario = useCallback((mudancas: Partial<Usuario>) => {
+    setEstado((atual) =>
+      atual.fase === 'autenticado' ? { ...atual, usuario: { ...atual.usuario, ...mudancas } } : atual,
+    )
+  }, [])
+
   // useMemo evita criar um objeto novo a cada render, o que faria
   // todos os componentes que usam useAuth() renderizarem de novo à toa.
   const valor = useMemo<ValorDaAuth>(
-    () => ({ estado, entrar, cadastrar, sair, requisitarAutenticado }),
-    [estado, entrar, cadastrar, sair, requisitarAutenticado],
+    () => ({ estado, entrar, cadastrar, sair, encerrarConta, atualizarUsuario, requisitarAutenticado }),
+    [estado, entrar, cadastrar, sair, encerrarConta, atualizarUsuario, requisitarAutenticado],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

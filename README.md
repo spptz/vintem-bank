@@ -6,7 +6,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end (215 automated tests) complete; the profile screens are being added to the front end, and deployment comes next.
+**Status:** back end (218 automated tests) and front end complete; deployment in progress.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -41,8 +41,8 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Transfers between accounts, with recipient confirmation and a nighttime limit
 - [x] Account statement with date filter and pagination
 - [x] Reopen the receipt of any transaction from the statement
-- [x] Profile: edit name and e-mail, optional phone number and address *(API ready, screens in progress)*
-- [x] Change password, sign out of other devices, download your data and close the account *(API ready, screens in progress)*
+- [x] Profile: edit name and e-mail, optional phone number and address
+- [x] Change password, sign out of other devices, download your data and close the account
 
 ### Next versions
 
@@ -77,6 +77,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Bank-style sessions:** 10 minutes of inactivity end the session; even with continuous use, the maximum is 8 hours.
 - **Changing the password signs out every other device:** if someone got in with the old password, changing it only helps if that person is also kicked out. Other devices can't renew their session anymore; the access token they already hold works until it expires, about 10 minutes later. That is the cost of not checking the database on every request.
 - **Consistent lock order for sessions too (user → account → token):** token refresh, password change and "sign out of other devices" all lock the user first. In a test with 8 devices refreshing while their owner signs them out, no session escapes and nothing deadlocks. Without that order, the same test fails with deadlocks.
+- **Changing the e-mail asks for the password:** the e-mail is also the login, so someone holding an unlocked phone can't take the account over. The password is checked before looking up whether the new e-mail is taken.
 - **Wrong password on a confirmation returns 422, not 401:** for the front end, 401 means "expired token", so it would silently refresh the session and repeat the request, burning two attempts. These failures count toward the same limit as login.
 - **Closing an account keeps its history:** it requires the password and a zero balance, and deletes nothing, since the other party's statement depends on those entries. The account is locked before its balance is read, so a deposit arriving at the same moment is never lost.
 - **Personal data download (LGPD, Brazil's data protection law):** profile and full history as JSON. The CPF stays masked even there, because the route asks only for the access token.
@@ -189,7 +190,7 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/auth/senha` | Changes the password and signs out the other devices |
 | `POST` | `/auth/sessoes/encerrar-outras` | Signs out every device except the current one |
 | `POST` | `/auth/encerrar-conta` | Closes the account (asks for the password, requires a zero balance) |
-| `GET` `PATCH` | `/perfil` | Shows the profile; changes name and/or e-mail |
+| `GET` `PATCH` | `/perfil` | Shows the profile; changes name and/or e-mail (the e-mail requires the current password) |
 | `PUT` `DELETE` | `/perfil/telefone` | Saves or removes the phone number |
 | `PUT` `DELETE` | `/perfil/endereco` | Saves or removes the address |
 | `GET` | `/perfil/meus-dados` | Downloads the profile and full history as JSON |
@@ -262,7 +263,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 215 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 218 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -277,7 +278,7 @@ There are 215 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Front end: home screen (balance and latest entries)
 - [x] Front end: statement and transfers
 - [x] Profile and account security: API
-- [ ] Front end: profile and account security
+- [x] Front end: profile and account security
 - [ ] Deployment, with enforced HTTPS and security headers
 
 ## Author

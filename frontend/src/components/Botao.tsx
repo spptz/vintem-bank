@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 import { Spinner } from './Spinner'
 
-type Variante = 'primario' | 'secundario' | 'fantasma'
+type Variante = 'primario' | 'secundario' | 'fantasma' | 'perigo'
 
 /**
  * Props tipadas: tudo o que um <button> aceita (onClick, type, disabled...)
@@ -16,6 +16,7 @@ const estilos: Record<Variante, string> = {
   primario: 'bg-azul text-white hover:bg-azul-forte',
   secundario: 'border border-borda bg-white text-tinta hover:bg-fundo',
   fantasma: 'text-azul hover:bg-azul-claro',
+  perigo: 'bg-erro text-white hover:bg-erro/90',
 }
 
 export function Botao({ variante = 'primario', carregando = false, disabled, className = '', children, ...resto }: BotaoProps) {

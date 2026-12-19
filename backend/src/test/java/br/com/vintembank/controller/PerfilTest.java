@@ -101,7 +101,7 @@ class PerfilTest {
 
 	@Test
 	void oEmailNovoPassaASerOLogin() throws Exception {
-		alterar(maria, "{ \"email\": \"Maria.Nova@Exemplo.com\" }")
+		alterarEmail(maria, "Maria.Nova@Exemplo.com", "senhaForte123")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.email").value("maria.nova@exemplo.com"));
 
@@ -111,11 +111,44 @@ class PerfilTest {
 
 	@Test
 	void emailDeOutraPessoaDa409ENadaMuda() throws Exception {
-		alterar(maria, "{ \"nome\": \"Outro Nome\", \"email\": \"JOAO@exemplo.com\" }")
+		alterar(maria, """
+				{ "nome": "Outro Nome", "email": "JOAO@exemplo.com", "senhaAtual": "senhaForte123" }""")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("Já existe uma conta com este e-mail."));
 
 		perfil(maria).andExpect(jsonPath("$.nome").value("Maria da Silva"));
+	}
+
+	@Test
+	void trocarOEmailSemASenhaDa400() throws Exception {
+		alterar(maria, "{ \"email\": \"nova@exemplo.com\" }")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Informe a senha atual para trocar o e-mail."));
+
+		perfil(maria).andExpect(jsonPath("$.email").value("maria@exemplo.com"));
+	}
+
+	@Test
+	void trocarOEmailComASenhaErradaNaoMudaNadaNemRevelaQuemTemCadastro() throws Exception {
+		for (String email : new String[] { "nova@exemplo.com", "joao@exemplo.com" }) {
+			alterar(maria, """
+					{ "nome": "Outro Nome", "email": "%s", "senhaAtual": "senhaErrada999" }""".formatted(email))
+					.andExpect(status().isUnprocessableContent())
+					.andExpect(jsonPath("$.campos[0].campo").value("senhaAtual"));
+		}
+
+		perfil(maria)
+				.andExpect(jsonPath("$.nome").value("Maria da Silva"))
+				.andExpect(jsonPath("$.email").value("maria@exemplo.com"));
+	}
+
+	@Test
+	void senhaErradaAquiContaNoLimiteDoLogin() throws Exception {
+		for (int i = 0; i < 4; i++) {
+			alterarEmail(maria, "nova@exemplo.com", "senhaErrada999").andExpect(status().isUnprocessableContent());
+		}
+		alterarEmail(maria, "nova@exemplo.com", "senhaErrada999").andExpect(status().isTooManyRequests());
+		login(mvc, "maria@exemplo.com", "senhaForte123").andExpect(status().isTooManyRequests());
 	}
 
 	@Test
@@ -246,6 +279,11 @@ class PerfilTest {
 
 	private ResultActions alterar(Sessao sessao, String corpo) throws Exception {
 		return chamar(mvc, PATCH, "/perfil", sessao, null, corpo);
+	}
+
+	private ResultActions alterarEmail(Sessao sessao, String email, String senhaAtual) throws Exception {
+		return alterar(sessao, """
+				{ "email": "%s", "senhaAtual": "%s" }""".formatted(email, senhaAtual));
 	}
 
 	private ResultActions salvarTelefone(Sessao sessao, String telefone) throws Exception {

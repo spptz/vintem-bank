@@ -6,7 +6,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end concluído (215 testes automatizados); as telas de perfil estão entrando no front-end, e depois vem o deploy.
+**Status:** back-end (218 testes automatizados) e front-end concluídos; deploy em andamento.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -39,8 +39,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Transferência entre contas, com confirmação do destinatário e limite noturno
 - [x] Extrato com filtro por período e paginação
 - [x] Reabrir o comprovante de qualquer transação a partir do extrato
-- [x] Perfil: alterar nome e e-mail, com telefone e endereço opcionais *(API pronta, telas em andamento)*
-- [x] Alterar senha, sair dos outros dispositivos, baixar os próprios dados e encerrar a conta *(API pronta, telas em andamento)*
+- [x] Perfil: alterar nome e e-mail, com telefone e endereço opcionais
+- [x] Alterar senha, sair dos outros dispositivos, baixar os próprios dados e encerrar a conta
 
 ### Próximas versões
 
@@ -75,6 +75,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Sessão de banco:** 10 minutos sem usar o app encerram a sessão; mesmo usando, o máximo é de 8 horas.
 - **Trocar a senha derruba os outros dispositivos:** se alguém entrou com a senha antiga, trocá-la só adianta se essa pessoa também sair. Os outros dispositivos não renovam mais a sessão; o token de acesso que já têm vale até vencer, em cerca de 10 minutos. É o preço de não consultar o banco a cada requisição.
 - **Ordem de travas também nas sessões (usuário → conta → token):** renovar a sessão, trocar a senha e "sair dos outros dispositivos" travam primeiro o usuário. Num teste com 8 aparelhos renovando enquanto o dono os derruba, nenhuma sessão escapa e nada trava. Sem essa ordem, o mesmo teste falha com deadlocks.
+- **Trocar o e-mail pede a senha:** ele também é o login, então quem pegar um celular desbloqueado não consegue tomar a conta. A senha é conferida antes de verificar se o e-mail novo já tem dono.
 - **Senha errada numa confirmação dá 422, não 401:** para o front, 401 significa "token vencido"; ele renovaria a sessão e repetiria o pedido sozinho, gastando duas tentativas. Esses erros contam no mesmo limite do login.
 - **Encerrar a conta mantém o histórico:** exige a senha e saldo zero, e não apaga nada, porque o extrato da outra pessoa depende desses lançamentos. A conta é travada antes de ler o saldo, então um depósito que chega no mesmo instante nunca se perde.
 - **Baixar os próprios dados (LGPD):** cadastro e histórico completo em JSON. O CPF sai mascarado até ali, porque a rota pede só o token de acesso.
@@ -187,7 +188,7 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/auth/senha` | Troca a senha e encerra as sessões nos outros dispositivos |
 | `POST` | `/auth/sessoes/encerrar-outras` | Sai de todos os dispositivos, menos do atual |
 | `POST` | `/auth/encerrar-conta` | Encerra a conta (pede a senha e exige saldo zero) |
-| `GET` `PATCH` | `/perfil` | Mostra os dados cadastrais; altera nome e/ou e-mail |
+| `GET` `PATCH` | `/perfil` | Mostra os dados cadastrais; altera nome e/ou e-mail (o e-mail exige a senha atual) |
 | `PUT` `DELETE` | `/perfil/telefone` | Grava ou exclui o telefone |
 | `PUT` `DELETE` | `/perfil/endereco` | Grava ou exclui o endereço |
 | `GET` | `/perfil/meus-dados` | Baixa o cadastro e o histórico completo em JSON |
@@ -260,7 +261,7 @@ cd backend
 ./mvnw test
 ```
 
-São 215 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 218 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -275,7 +276,7 @@ São 215 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Front-end: tela inicial (saldo e últimos lançamentos)
 - [x] Front-end: extrato e transferência
 - [x] Perfil e segurança da conta: API
-- [ ] Front-end: perfil e segurança da conta
+- [x] Front-end: perfil e segurança da conta
 - [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 
 ## Autor

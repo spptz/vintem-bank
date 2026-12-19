@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** PATCH: campo ausente (null) significa "não mexa". Por isso nenhum dos dois é obrigatório. */
+/** PATCH: campo ausente (null) significa "não mexa". Por isso nenhum é obrigatório. */
 public record AlterarPerfilRequest(
 
 		// @NotBlank recusaria o null. Este @Pattern aceita null, mas não aceita texto vazio.
@@ -19,7 +19,10 @@ public record AlterarPerfilRequest(
 		@Pattern(regexp = ".+", message = "Informe o e-mail.")
 		@Email(message = "E-mail inválido.")
 		@Size(max = 254, message = "O e-mail pode ter no máximo 254 caracteres.")
-		String email) {
+		String email,
+
+		@Schema(description = "Obrigatória só para trocar o e-mail, que também é o login", example = "senhaForte123")
+		String senhaAtual) {
 
 	public AlterarPerfilRequest {
 		nome = Normalizacao.semEspacosNasPontas(nome);

@@ -71,6 +71,32 @@ export const IconeCheck = (p: P) => (
   </Icone>
 )
 
+export const IconeSeta = (p: P) => (
+  <Icone {...p}>
+    <path d="m9 5 7 7-7 7" />
+  </Icone>
+)
+
+export const IconePessoa = (p: P) => (
+  <Icone {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6" />
+  </Icone>
+)
+
+export const IconeCadeado = (p: P) => (
+  <Icone {...p}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2" />
+    <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2" />
+  </Icone>
+)
+
+export const IconeArquivo = (p: P) => (
+  <Icone {...p}>
+    <path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19M12 12v5M9.5 14.8 12 17.3l2.5-2.5" />
+  </Icone>
+)
+
 export const IconeSaida = (p: P) => (
   <Icone {...p}>
     <path d="M7 17 17 7M9 7h8v8" />

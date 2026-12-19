@@ -52,7 +52,7 @@ public class SegurancaDaContaService {
 	@Transactional(noRollbackFor = { SenhaIncorretaException.class, LoginBloqueadoException.class })
 	public void alterarSenha(Long usuarioId, String senhaAtual, String novaSenha, String refreshTokenAtual) {
 		Usuario usuario = travar(usuarioId);
-		conferirSenha(usuario, senhaAtual, "senhaAtual");
+		tentativas.conferirSenha(usuario, senhaAtual, "senhaAtual");
 		if (passwordEncoder.matches(novaSenha, usuario.getSenhaHash())) {
 			throw new RegraDeNegocioException("A nova senha precisa ser diferente da atual.");
 		}
@@ -78,7 +78,7 @@ public class SegurancaDaContaService {
 	@Transactional(noRollbackFor = { SenhaIncorretaException.class, LoginBloqueadoException.class })
 	public void encerrarConta(Long usuarioId, String senha) {
 		Usuario usuario = travar(usuarioId);
-		conferirSenha(usuario, senha, "senha");
+		tentativas.conferirSenha(usuario, senha, "senha");
 		Conta conta = contas.travarPorUsuarioId(usuarioId)
 				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
 
@@ -90,15 +90,6 @@ public class SegurancaDaContaService {
 	private Usuario travar(Long usuarioId) {
 		return usuarios.travarPorId(usuarioId)
 				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " não existe."));
-	}
-
-	private void conferirSenha(Usuario usuario, String senha, String campo) {
-		tentativas.garantirQuePodeTentar(usuario);
-		if (!passwordEncoder.matches(senha, usuario.getSenhaHash())) {
-			tentativas.registrarFalha(usuario);
-			throw new SenhaIncorretaException(campo);
-		}
-		usuario.registrarLoginComSucesso();
 	}
 
 }

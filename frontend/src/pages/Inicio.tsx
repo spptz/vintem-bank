@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Conta, ExtratoResponse } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
+import { Avatar } from '../components/Avatar'
 import { IconeExtrato, IconeOlho, IconeOlhoFechado, IconeSair, IconeTransferir } from '../components/Icones'
 import { LinhaDeLancamento } from '../components/LinhaDeLancamento'
 import { Logo } from '../components/Logo'
@@ -64,7 +65,13 @@ export function Inicio() {
         </div>
 
         <h1 className="mt-7 text-2xl font-semibold lg:mt-0">
-          {saudacao()}, {primeiroNome}
+          <Link to="/perfil" className="inline-flex items-center gap-3 rounded-lg hover:underline hover:decoration-cobre hover:underline-offset-4">
+            <Avatar nome={estado.usuario.nome} className="size-10 text-sm lg:hidden" />
+            <span>
+              {saudacao()}, {primeiroNome}
+              <span className="sr-only">. Abrir meu perfil</span>
+            </span>
+          </Link>
         </h1>
 
         <div className="mt-6 flex items-center gap-1">

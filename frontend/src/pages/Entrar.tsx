@@ -1,9 +1,10 @@
-import { useId, useState, type SubmitEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { ErroDaApi } from '../api/cliente'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
 import { Botao } from '../components/Botao'
+import { CampoSenha } from '../components/CampoSenha'
 import { CampoTexto } from '../components/CampoTexto'
 
 export function Entrar() {
@@ -13,8 +14,6 @@ export function Entrar() {
   // o React chama a função de novo e redesenha a tela.
   const [identificador, setIdentificador] = useState('')
   const [senha, setSenha] = useState('')
-  const [senhaVisivel, setSenhaVisivel] = useState(false)
-  const idSenha = useId()
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [errosDosCampos, setErrosDosCampos] = useState<Record<string, string>>({})
@@ -64,27 +63,13 @@ export function Entrar() {
           onChange={(e) => setIdentificador(e.target.value)}
           erro={errosDosCampos.identificador}
         />
-        <CampoTexto
+        <CampoSenha
           rotulo="Senha"
-          id={idSenha}
           name="senha"
-          type={senhaVisivel ? 'text' : 'password'}
           autoComplete="current-password"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
           erro={errosDosCampos.senha}
-          acessorio={
-            // type="button": sem ele, o clique enviaria o formulário.
-            <button
-              type="button"
-              onClick={() => setSenhaVisivel((v) => !v)}
-              aria-controls={idSenha}
-              className="h-9 rounded-md px-3 text-sm font-semibold text-azul hover:bg-azul-claro"
-            >
-              {senhaVisivel ? 'Ocultar' : 'Mostrar'}
-              <span className="sr-only"> senha</span>
-            </button>
-          }
         />
 
         <Botao type="submit" carregando={enviando} className="mt-1 w-full">

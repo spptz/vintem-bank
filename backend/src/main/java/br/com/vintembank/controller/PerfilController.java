@@ -43,7 +43,8 @@ public class PerfilController {
 
 	@PatchMapping
 	@Operation(summary = "Altera o nome e/ou o e-mail",
-			description = "Envie só o que quer mudar. 409 se o e-mail já for de outra conta.")
+			description = "Envie só o que quer mudar. Trocar o e-mail exige a senhaAtual (422 se estiver errada). "
+					+ "409 se o e-mail já for de outra conta.")
 	public PerfilResponse alterar(@UsuarioLogado Long usuarioId, @Valid @RequestBody AlterarPerfilRequest pedido) {
 		return perfilService.alterar(usuarioId, pedido);
 	}

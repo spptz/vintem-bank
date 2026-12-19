@@ -98,6 +98,29 @@ export interface ComprovanteTransferencia {
 /** GET /transacoes/{id}: o campo `tipo` diz qual dos dois formatos chegou. */
 export type Comprovante = ComprovanteDeposito | ComprovanteTransferencia
 
+export interface Endereco {
+  /** Somente dígitos. */
+  cep: string
+  logradouro: string
+  numero: string
+  complemento: string | null
+  bairro: string
+  cidade: string
+  uf: string
+}
+
+/** GET /perfil: os dados cadastrais de quem está logado. */
+export interface Perfil {
+  nome: string
+  cpfMascarado: string
+  email: string
+  /** DDD e número, somente dígitos; null se não cadastrado. */
+  telefone: string | null
+  endereco: Endereco | null
+  agencia: string
+  conta: string
+}
+
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */
 export interface Problema {
   type?: string

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { Avatar } from '../components/Avatar'
 import { IconeExtrato, IconeInicio, IconeSair, IconeTransferir } from '../components/Icones'
 import { Logo } from '../components/Logo'
 
@@ -49,9 +50,23 @@ export function LayoutApp() {
         </nav>
 
         <div className="mt-auto border-t border-white/10 pt-5">
-          <p className="truncate px-3 text-sm text-sobre-marinho" title={nome}>
-            {nome}
-          </p>
+          {/* Sem `end`: continua destacado dentro de /perfil/dados, /perfil/seguranca... */}
+          <NavLink
+            to="/perfil"
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
+                isActive ? 'bg-white/10' : 'hover:bg-white/5'
+              }`
+            }
+          >
+            <Avatar nome={nome} className="size-9 text-sm" />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium" title={nome}>
+                {nome}
+              </span>
+              <span className="block text-xs text-sobre-marinho">Meu perfil</span>
+            </span>
+          </NavLink>
           <button
             type="button"
             onClick={aoSair}
