@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { formatarMoeda } from '../util/formato'
 import { CampoTexto } from './CampoTexto'
 
@@ -9,15 +10,18 @@ interface CampoDinheiroProps {
   erro?: string
   dica?: string
   autoFocus?: boolean
+  /** Para quem usa o campo poder levar o cursor até ele. */
+  ref?: Ref<HTMLInputElement>
 }
 
 /**
  * Campo de dinheiro que se preenche da direita para a esquerda, como num caixa
  * eletrônico: digitar 1, 5, 0, 5, 0 mostra R$ 150,50.
  */
-export function CampoDinheiro({ rotulo, centavos, aoMudar, erro, dica, autoFocus }: CampoDinheiroProps) {
+export function CampoDinheiro({ rotulo, centavos, aoMudar, erro, dica, autoFocus, ref }: CampoDinheiroProps) {
   return (
     <CampoTexto
+      ref={ref}
       rotulo={rotulo}
       inputMode="numeric"
       autoComplete="off"

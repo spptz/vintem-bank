@@ -40,7 +40,7 @@ public record TransferenciaPixRequest(
 		String comentario) {
 
 	public TransferenciaPixRequest {
-		comentario = Normalizacao.comentario(comentario);
+		comentario = Normalizacao.umaLinha(comentario);
 	}
 
 	@Override

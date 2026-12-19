@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 302 automated tests.
+**Status:** live, with 315 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -68,6 +68,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 
 - [x] Simulated Pix (Brazil's instant payment system), with keys
 - [x] Optional message on transfers and Pix, seen by both sides
+- [x] Saved contacts with nicknames, and recent recipients
 - [x] Adjustable daily transfer limit
 - [ ] Spending chart
 - [ ] Admin panel, with refunds
@@ -109,6 +110,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Lowering the limit is instant; raising it takes 24 hours:** a thief holding an unlocked phone, even knowing the password, can't raise the limit and empty the account right away. Going back to the old limit after lowering it also waits. No scheduled job activates the increase: whoever reads the limit compares its start time with the clock.
 - **Pix keys always come from the customer's own profile:** the request carries only the key type. If it carried the value, anyone could register someone else's e-mail and receive their money. Known limitation: a real bank confirms ownership with a code by e-mail or SMS, which this project doesn't send.
 - **Pix goes to the account the person saw:** the transfer carries the account shown on the confirmation screen. If the key changed owners in between, it returns 409 instead of paying a stranger.
+- **A contact stores the account, not the Pix key used to find it:** a key can be deleted and registered by someone else, and months later "Mom" would point to a stranger. An account never changes owners. It also means no one's CPF, e-mail or phone is stored in other people's lists. The confirmation screen always shows the holder's real name, never the nickname.
 - **Transfer messages are cleaned before saving:** up to 140 characters on a single line, without invisible control characters. Some of them reverse text direction on screen, so the recipient would read something other than what was sent.
 - **Recipient search can't be used to harvest names:** 20 searches without a result block the next ones for up to an hour. Keys are sent in the request body, never in the URL, where a CPF would end up in logs and browser history.
 - **One field for account or Pix key:** the screen recognizes what was typed. A CPF and a mobile number both have 11 digits, and some numbers are valid as both; then it asks, instead of guessing.
@@ -158,6 +160,7 @@ erDiagram
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     CONTA ||--o{ CHAVE_PIX : recebe
+    CONTA ||--o{ CONTATO : salva
     TRANSACAO ||--|{ LANCAMENTO : gera
 
     USUARIO {
@@ -195,6 +198,13 @@ erDiagram
         decimal limite_diario
         decimal limite_solicitado
         datetime limite_vale_em
+    }
+    CONTATO {
+        bigint id PK
+        bigint conta_id FK
+        bigint conta_contato_id FK
+        varchar apelido
+        datetime criado_em
     }
     CHAVE_PIX {
         bigint id PK
@@ -265,6 +275,8 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `DELETE` | `/pix/chaves/{id}` | Removes a Pix key |
 | `POST` | `/pix/consultas` | Shows who owns a Pix key, before confirming |
 | `POST` | `/pix/transferencias` | Transfers by Pix key (requires `Idempotency-Key`) |
+| `GET` `POST` | `/contatos` | Saved contacts and recent recipients; saves a contact |
+| `PUT` `DELETE` | `/contatos/{id}` | Renames or removes a contact |
 | `GET` | `/limites` | Current limit, how much was used and how much is left |
 | `PUT` | `/limites/diario` | Changes the daily limit |
 | `GET` | `/extrato` | Account statement, with date filter (`inicio`, `fim`) and pagination (`pagina`, `tamanho`) |
@@ -362,7 +374,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 302 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 315 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -383,6 +395,7 @@ There are 302 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Published on Azure
 - [x] Pix and daily limit: API
 - [x] Front end: Pix, messages and daily limit
+- [x] Saved contacts and recent recipients
 - [ ] Spending chart
 - [ ] Admin panel and refunds
 

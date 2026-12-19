@@ -48,18 +48,21 @@ public class PerfilService {
 	private final EnderecoRepository enderecos;
 	private final FotoPerfilRepository fotos;
 	private final ChavePixRepository chavesPix;
+	private final ContatoService contatos;
 	private final ExtratoService extrato;
 	private final TentativasDeSenha tentativas;
 	private final Clock relogio;
 
 	public PerfilService(UsuarioRepository usuarios, ContaRepository contas, EnderecoRepository enderecos,
-			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ExtratoService extrato,
+			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ContatoService contatos,
+			ExtratoService extrato,
 			 TentativasDeSenha tentativas, Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.enderecos = enderecos;
 		this.fotos = fotos;
 		this.chavesPix = chavesPix;
+		this.contatos = contatos;
 		this.extrato = extrato;
 		this.tentativas = tentativas;
 		this.relogio = relogio;
@@ -175,6 +178,7 @@ public class PerfilService {
 		return new MeusDadosResponse(Instant.now(relogio).truncatedTo(ChronoUnit.SECONDS), usuario.getCriadoEm(),
 				responder(usuario), fotos.findById(usuarioId).map(FotoPerfil::getConteudo).orElse(null),
 				chavesPix.findByContaIdOrderById(conta.getId()).stream().map(ChavePixResponse::de).toList(),
+				contatos.salvos(conta.getId()),
 				ContaResponse.de(conta), extrato.historicoCompleto(conta.getId()));
 	}
 

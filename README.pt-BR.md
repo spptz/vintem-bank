@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** no ar, com 302 testes automatizados.
+**Status:** no ar, com 315 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -66,6 +66,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 - [x] Pix simulado, com chaves
 - [x] Comentário opcional em transferências e Pix, visto pelos dois lados
+- [x] Contatos salvos, com apelido, e destinatários recentes
 - [x] Limite diário de transferência, ajustável
 - [ ] Gráfico de gastos
 - [ ] Painel de administração, com estorno
@@ -107,6 +108,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Diminuir o limite vale na hora; aumentar leva 24 horas:** quem pega um celular desbloqueado, mesmo sabendo a senha, não consegue aumentar o limite e esvaziar a conta em seguida. Voltar ao limite antigo depois de diminuir também espera. Nenhuma tarefa agendada ativa o aumento: quem lê o limite compara a hora marcada com o relógio.
 - **A chave Pix vem sempre do cadastro da própria pessoa:** a requisição leva só o tipo da chave. Se levasse o valor, qualquer um registraria o e-mail de outra pessoa e receberia no lugar dela. Limite conhecido: um banco real confirma a posse com um código por e-mail ou SMS, que este projeto não envia.
 - **O Pix vai para a conta que a pessoa viu:** a transferência leva a conta mostrada na confirmação. Se a chave mudou de dono nesse meio-tempo, a resposta é 409, em vez de pagar um estranho.
+- **O contato guarda a conta, e não a chave Pix usada para achá-la:** uma chave pode ser excluída e cadastrada por outra pessoa, e meses depois "Mãe" apontaria para um estranho. A conta nunca troca de dono. Assim também ninguém fica com o CPF, o e-mail ou o telefone guardado na lista dos outros. A confirmação mostra sempre o nome verdadeiro do titular, nunca o apelido.
 - **O comentário é limpo antes de ser salvo:** até 140 caracteres, numa linha só, sem caracteres invisíveis de controle. Alguns deles invertem a direção do texto na tela, e quem recebe leria algo diferente do que foi enviado.
 - **A busca de destinatário não serve para colher nomes:** 20 buscas sem resultado bloqueiam as próximas por até uma hora. A chave vai no corpo da requisição, nunca na URL, onde um CPF ficaria em logs e no histórico do navegador.
 - **Um campo só para conta ou chave Pix:** a tela reconhece o que foi digitado. Um CPF e um celular têm 11 dígitos, e alguns números valem como os dois; nesse caso ela pergunta, em vez de adivinhar.
@@ -156,6 +158,7 @@ erDiagram
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     CONTA ||--o{ CHAVE_PIX : recebe
+    CONTA ||--o{ CONTATO : salva
     TRANSACAO ||--|{ LANCAMENTO : gera
 
     USUARIO {
@@ -193,6 +196,13 @@ erDiagram
         decimal limite_diario
         decimal limite_solicitado
         datetime limite_vale_em
+    }
+    CONTATO {
+        bigint id PK
+        bigint conta_id FK
+        bigint conta_contato_id FK
+        varchar apelido
+        datetime criado_em
     }
     CHAVE_PIX {
         bigint id PK
@@ -263,6 +273,8 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `DELETE` | `/pix/chaves/{id}` | Exclui uma chave Pix |
 | `POST` | `/pix/consultas` | Mostra de quem é uma chave, antes de confirmar |
 | `POST` | `/pix/transferencias` | Transfere por chave Pix (exige `Idempotency-Key`) |
+| `GET` `POST` | `/contatos` | Contatos salvos e destinatários recentes; salva um contato |
+| `PUT` `DELETE` | `/contatos/{id}` | Renomeia ou exclui um contato |
 | `GET` | `/limites` | O limite atual, quanto já foi usado e quanto resta |
 | `PUT` | `/limites/diario` | Altera o limite diário |
 | `GET` | `/extrato` | Lançamentos da conta, com filtro por período (`inicio`, `fim`) e paginação (`pagina`, `tamanho`) |
@@ -360,7 +372,7 @@ cd backend
 ./mvnw test
 ```
 
-São 302 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 315 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -381,6 +393,7 @@ São 302 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Publicado na Azure
 - [x] Pix e limite diário: API
 - [x] Front-end: Pix, comentário e limite diário
+- [x] Contatos salvos e destinatários recentes
 - [ ] Gráfico de gastos
 - [ ] Painel de administração e estorno
 

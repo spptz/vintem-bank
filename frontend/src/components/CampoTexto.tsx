@@ -1,6 +1,7 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 
-interface CampoTextoProps extends InputHTMLAttributes<HTMLInputElement> {
+/** Tudo o que um <input> aceita, inclusive `ref`: no React 19, a ref chega ao componente como uma prop comum. */
+interface CampoTextoProps extends ComponentProps<'input'> {
   rotulo: string
   /** Mensagem de erro do campo; quando existe, o campo fica vermelho. */
   erro?: string

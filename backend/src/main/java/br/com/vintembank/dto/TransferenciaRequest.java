@@ -34,7 +34,7 @@ public record TransferenciaRequest(
 
 	public TransferenciaRequest {
 		contaDestino = contaDestino == null ? null : contaDestino.strip();
-		comentario = Normalizacao.comentario(comentario);
+		comentario = Normalizacao.umaLinha(comentario);
 	}
 
 	// O comentário é um recado particular: não aparece em log.

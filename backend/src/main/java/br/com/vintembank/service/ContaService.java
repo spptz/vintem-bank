@@ -38,6 +38,12 @@ public class ContaService {
 	 */
 	@Transactional(readOnly = true)
 	public TitularResponse buscarDestinatario(Long usuarioId, String numero) {
+		return TitularResponse.de(destinatario(usuarioId, numero));
+	}
+
+	/** A conta de outra pessoa que pode receber, com o titular carregado. */
+	@Transactional(readOnly = true)
+	public Conta destinatario(Long usuarioId, String numero) {
 		if (!GeradorNumeroConta.ehValido(numero)) {
 			throw new RequisicaoInvalidaException("Número de conta inválido. Confira os dígitos (formato 000000-0).");
 		}
@@ -47,7 +53,7 @@ public class ContaService {
 			throw new RegraDeNegocioException("Esta é a sua própria conta. Informe a conta de quem vai receber.");
 		}
 		conta.garantirQuePodeReceber();
-		return TitularResponse.de(conta);
+		return conta;
 	}
 
 }

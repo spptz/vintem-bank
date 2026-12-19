@@ -156,6 +156,22 @@ export interface Limites {
   aumento: { valor: number; valeEm: string } | null
 }
 
+/** Uma conta salva para transferir mais rápido. */
+export interface Contato {
+  id: number
+  apelido: string | null
+  /** Nome do titular da conta. */
+  nome: string
+  conta: string
+}
+
+/** GET /contatos. */
+export interface Contatos {
+  salvos: Contato[]
+  /** Os últimos para quem a pessoa transferiu e que ainda não salvou. */
+  recentes: { nome: string; conta: string }[]
+}
+
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */
 export interface Problema {
   type?: string

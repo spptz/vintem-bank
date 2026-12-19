@@ -13,6 +13,7 @@ import br.com.vintembank.exception.RegraDeNegocioException;
 import br.com.vintembank.exception.SenhaIncorretaException;
 import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
+import br.com.vintembank.repository.ContatoRepository;
 import br.com.vintembank.repository.FotoPerfilRepository;
 import br.com.vintembank.repository.UsuarioRepository;
 
@@ -34,16 +35,19 @@ public class SegurancaDaContaService {
 	private final ContaRepository contas;
 	private final FotoPerfilRepository fotos;
 	private final ChavePixRepository chavesPix;
+	private final ContatoRepository contatos;
 	private final PasswordEncoder passwordEncoder;
 	private final TentativasDeSenha tentativas;
 	private final SessaoService sessoes;
 
 	public SegurancaDaContaService(UsuarioRepository usuarios, ContaRepository contas,
-			FotoPerfilRepository fotos, ChavePixRepository chavesPix, PasswordEncoder passwordEncoder, TentativasDeSenha tentativas, SessaoService sessoes) {
+			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ContatoRepository contatos,
+			PasswordEncoder passwordEncoder, TentativasDeSenha tentativas, SessaoService sessoes) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.fotos = fotos;
 		this.chavesPix = chavesPix;
+		this.contatos = contatos;
 		this.passwordEncoder = passwordEncoder;
 		this.tentativas = tentativas;
 		this.sessoes = sessoes;
@@ -79,6 +83,7 @@ public class SegurancaDaContaService {
 	 * Encerra a conta e mantém o histórico, que também pertence a quem recebeu ou enviou dinheiro.
 	 * A foto é apagada: só o dono a via, e ele não entra mais. Não há motivo para guardá-la.
 	 * As chaves Pix também: a conta não recebe mais, e o telefone pode um dia ser de outro cliente.
+	 * E os contatos que ela salvou, que são dados de terceiros.
 	 *
 	 * A conta é travada antes de olhar o saldo. Uma transferência chegando no mesmo instante acontece
 	 * antes (e o saldo deixa de ser zero) ou depois (e é recusada, porque a conta já está encerrada).
@@ -94,6 +99,7 @@ public class SegurancaDaContaService {
 		usuario.registrarFoto(null);
 		fotos.deleteById(usuarioId);
 		chavesPix.deleteByContaId(conta.getId());
+		contatos.deleteByContaId(conta.getId());
 		sessoes.encerrarTodas(usuarioId);
 		log.info("Conta encerrada: usuário {}, conta {}", usuarioId, conta.getId());
 	}

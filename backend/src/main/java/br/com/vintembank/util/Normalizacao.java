@@ -24,12 +24,12 @@ public final class Normalizacao {
 	}
 
 	/**
-	 * Deixa o comentário de uma transferência numa linha só, ou null se ele estiver vazio.
+	 * Deixa um texto livre (comentário, apelido) numa linha só, ou null se ele estiver vazio.
 	 *
 	 * Tira também os caracteres invisíveis de controle. Alguns invertem a direção do texto na tela, e quem
-	 * recebe leria uma coisa diferente da que foi escrita.
+	 * lê veria uma coisa diferente da que foi escrita.
 	 */
-	public static String comentario(String texto) {
+	public static String umaLinha(String texto) {
 		if (texto == null) {
 			return null;
 		}

@@ -10,16 +10,23 @@ interface AvatarProps {
   nome: string
   /** Endereço da foto; sem ela, aparecem as iniciais. */
   foto?: string | null
+  /** Cor do círculo quando não há foto. */
+  tom?: 'cobre' | 'azul'
   className?: string
 }
 
+const tons = {
+  cobre: 'bg-cobre text-marinho-profundo',
+  azul: 'bg-azul-claro text-azul',
+}
+
 /** Círculo com a foto ou as iniciais. É decorativo: o nome sempre aparece por escrito ao lado. */
-export function Avatar({ nome, foto, className = 'size-10 text-sm' }: AvatarProps) {
+export function Avatar({ nome, foto, tom = 'cobre', className = 'size-10 text-sm' }: AvatarProps) {
   if (foto) return <img src={foto} alt="" className={`shrink-0 rounded-full object-cover ${className}`} />
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-cobre font-titulo font-semibold text-marinho-profundo ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full font-titulo font-semibold ${tons[tom]} ${className}`}
     >
       {iniciais(nome)}
     </span>
