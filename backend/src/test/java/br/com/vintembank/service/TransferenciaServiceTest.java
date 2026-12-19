@@ -37,6 +37,7 @@ import br.com.vintembank.entity.TipoLancamento;
 import br.com.vintembank.entity.Transacao;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.LancamentoRepository;
 import br.com.vintembank.repository.TransacaoRepository;
@@ -63,6 +64,9 @@ class TransferenciaServiceTest {
 	@Mock
 	private LancamentoRepository lancamentos;
 
+	@Mock
+	private ChavePixRepository chavesPix;
+
 	private Conta maria;
 	private Conta joao;
 
@@ -77,13 +81,14 @@ class TransferenciaServiceTest {
 		lenient().when(contas.travarPorId(7L)).thenReturn(Optional.of(maria));
 		lenient().when(contas.travarPorId(3L)).thenReturn(Optional.of(joao));
 		lenient().when(transacoes.findByChaveIdempotencia(anyString())).thenReturn(Optional.empty());
+		lenient().when(transacoes.somarEnviadoDesde(anyLong(), any())).thenReturn(BigDecimal.ZERO);
 		lenient().when(transacoes.save(any())).thenAnswer(chamada -> chamada.getArgument(0));
 		lenient().when(lancamentos.save(any())).thenAnswer(chamada -> chamada.getArgument(0));
 	}
 
 	@Test
 	void travaPrimeiroAContaDeMenorIdMesmoQuandoElaEhODestino() {
-		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), "chave-1");
+		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), null, "chave-1");
 
 		// Maria (id 7) envia para João (id 3): mesmo assim, a conta 3 é travada antes da 7.
 		InOrder ordem = inOrder(contas);
@@ -93,7 +98,7 @@ class TransferenciaServiceTest {
 
 	@Test
 	void transferenciaDebitaCreditaEGravaUmaTransacaoEDoisLancamentos() {
-		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("250.00"), "chave-1");
+		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("250.00"), null, "chave-1");
 
 		assertThat(maria.getSaldo()).isEqualByComparingTo("750.00");
 		assertThat(joao.getSaldo()).isEqualByComparingTo("250.00");
@@ -110,7 +115,7 @@ class TransferenciaServiceTest {
 
 	@Test
 	void saldoInsuficienteNaoMexeEmNadaNemGravaNada() {
-		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("1000.01"), "chave-1"))
+		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("1000.01"), null, "chave-1"))
 				.isInstanceOf(RegraDeNegocioException.class)
 				.hasMessage("Saldo insuficiente. Seu saldo disponível é R$ 1.000,00.");
 
@@ -123,11 +128,11 @@ class TransferenciaServiceTest {
 	@Test
 	void repeticaoComAMesmaChaveNaoGravaNada() {
 		Transacao anterior = Transacao.transferencia(maria, joao, new BigDecimal("100.00"),
-				deDia().instant(), "chave-1");
+				deDia().instant(), "chave-1", false, null);
 		when(transacoes.findByChaveIdempotencia("chave-1")).thenReturn(Optional.of(anterior));
 
 		ResultadoIdempotente<?> resultado =
-				servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), "chave-1");
+				servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), null, "chave-1");
 
 		assertThat(resultado.repetido()).isTrue();
 		assertThat(maria.getSaldo()).isEqualByComparingTo("1000.00");
@@ -140,7 +145,7 @@ class TransferenciaServiceTest {
 		Clock vinteETresHoras = emBrasilia("2026-12-18T23:00");
 		when(transacoes.somarEnviadoDesde(anyLong(), any())).thenReturn(new BigDecimal("9500.00"));
 
-		assertThatThrownBy(() -> servico(vinteETresHoras).transferir(70L, "222222-2", new BigDecimal("500.01"), "chave-1"))
+		assertThatThrownBy(() -> servico(vinteETresHoras).transferir(70L, "222222-2", new BigDecimal("500.01"), null, "chave-1"))
 				.isInstanceOf(RegraDeNegocioException.class)
 				.hasMessageContaining("Você ainda pode transferir R$ 500,00 até as 6h.");
 
@@ -150,16 +155,22 @@ class TransferenciaServiceTest {
 	}
 
 	@Test
-	void deDiaNemConsultaOLimiteNoturno() {
-		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("1000.00"), "chave-1");
+	void deDiaSomaOQueJaSaiuDesdeAs6h() {
+		when(transacoes.somarEnviadoDesde(anyLong(), any())).thenReturn(new BigDecimal("19500.00"));
 
-		verify(transacoes, never()).somarEnviadoDesde(anyLong(), any());
+		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("500.01"), null, "chave-1"))
+				.isInstanceOf(RegraDeNegocioException.class)
+				.hasMessage("Seu limite é de R$ 20.000,00 por dia, das 6h às 20h. "
+						+ "Você ainda pode transferir R$ 500,00 hoje.");
+		verify(transacoes).somarEnviadoDesde(7L,
+				LocalDateTime.parse("2026-12-18T06:00").atZone(BRASILIA).toInstant());
 	}
 
 	// ---------- auxiliares ----------
 
 	private TransferenciaService servico(Clock relogio) {
-		return new TransferenciaService(contas, transacoes, lancamentos, REGRAS, GERAL, relogio);
+		return new TransferenciaService(contas, transacoes, lancamentos,
+				new LimiteDeTransferencia(transacoes, REGRAS, GERAL), chavesPix, relogio);
 	}
 
 	private static Clock deDia() {

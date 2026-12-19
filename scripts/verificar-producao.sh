@@ -71,6 +71,15 @@ if [[ "${2:-}" == "--completo" ]]; then
 	base64 -d >"$pasta/foto.png" <<<'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 	conferir "foto de perfil" "^200$" "$(cd "$pasta" && status -X PUT "$SITE/api/perfil/foto" -H "Authorization: Bearer $token" -F "foto=@foto.png;type=image/png")"
 
+	# Pix para a conta de demonstração, que a API cria ao subir.
+	json=(-H "Authorization: Bearer $token" -H 'Content-Type: application/json')
+	conferir "busca da chave Pix mostra quem vai receber" '"nome":"Conta de Demonstração".*"conta":"123456-0"' \
+		"$(curl "${OPCOES[@]}" "${json[@]}" "$SITE/api/pix/consultas" -d '{"tipo":"EMAIL","chave":"demonstracao@vintem.invalid"}')"
+	pix='{"tipo":"EMAIL","chave":"demonstracao@vintem.invalid","contaConfirmada":"123456-0","valor":20.00}'
+	conferir "Pix" '"viaPix":true' \
+		"$(curl "${OPCOES[@]}" "${json[@]}" -H 'Idempotency-Key: verificacao-0002' "$SITE/api/pix/transferencias" -d "$pix")"
+	conferir "o Pix conta no limite" '"usado":20.00' "$(curl "${OPCOES[@]}" "${json[@]}" "$SITE/api/limites")"
+
 	# A pessoa tenta fingir um endereço diferente a cada vez. O Caddy precisa ignorar isso.
 	for i in $(seq 1 31); do
 		ultimo=$(status -H "X-Forwarded-For: 10.0.0.$i" -H 'Content-Type: application/json' "$SITE/api/auth/login" \

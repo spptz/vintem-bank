@@ -13,17 +13,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.vintembank.config.TransferenciaProperties;
-import br.com.vintembank.config.VintemProperties;
 import br.com.vintembank.dto.ComprovanteTransferenciaResponse;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Lancamento;
+import br.com.vintembank.entity.TipoChavePix;
 import br.com.vintembank.entity.Transacao;
 import br.com.vintembank.exception.ConflitoException;
 import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.LancamentoRepository;
 import br.com.vintembank.repository.TransacaoRepository;
+import br.com.vintembank.service.LimiteDeTransferencia.Situacao;
 import br.com.vintembank.util.Dinheiro;
 
 @Service
@@ -34,17 +35,18 @@ public class TransferenciaService {
 	private final ContaRepository contas;
 	private final TransacaoRepository transacoes;
 	private final LancamentoRepository lancamentos;
-	private final TransferenciaProperties regras;
-	private final VintemProperties geral;
+	private final LimiteDeTransferencia limites;
+	private final ChavePixRepository chavesPix;
 	private final Clock relogio;
 
 	public TransferenciaService(ContaRepository contas, TransacaoRepository transacoes,
-			LancamentoRepository lancamentos, TransferenciaProperties regras, VintemProperties geral, Clock relogio) {
+			LancamentoRepository lancamentos, LimiteDeTransferencia limites, ChavePixRepository chavesPix,
+			Clock relogio) {
 		this.contas = contas;
 		this.transacoes = transacoes;
 		this.lancamentos = lancamentos;
-		this.regras = regras;
-		this.geral = geral;
+		this.limites = limites;
+		this.chavesPix = chavesPix;
 		this.relogio = relogio;
 	}
 
@@ -60,7 +62,31 @@ public class TransferenciaService {
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ResultadoIdempotente<ComprovanteTransferenciaResponse> transferir(Long usuarioId, String numeroDestino,
-			BigDecimal valorPedido, String chaveIdempotencia) {
+			BigDecimal valorPedido, String comentario, String chaveIdempotencia) {
+		return executar(usuarioId, numeroDestino, valorPedido, comentario, chaveIdempotencia, null);
+	}
+
+	/**
+	 * Transfere para o dono de uma chave Pix. O dinheiro vai para a conta que a pessoa conferiu na tela;
+	 * a chave precisa continuar sendo daquela conta no momento da transferência.
+	 *
+	 * Entre a consulta e a confirmação, o dono poderia excluir a chave, e outra pessoa cadastrá-la. Usar só
+	 * a chave mandaria o dinheiro para alguém que não apareceu na tela.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public ResultadoIdempotente<ComprovanteTransferenciaResponse> transferirPorPix(Long usuarioId, TipoChavePix tipo,
+			String chave, String contaConfirmada, BigDecimal valorPedido, String comentario,
+			String chaveIdempotencia) {
+		return executar(usuarioId, contaConfirmada, valorPedido, comentario, chaveIdempotencia,
+				new Pix(tipo, tipo.normalizar(chave)));
+	}
+
+	private record Pix(TipoChavePix tipo, String valor) {
+	}
+
+	/** @param pix a chave usada, ou null numa transferência pelo número da conta */
+	private ResultadoIdempotente<ComprovanteTransferenciaResponse> executar(Long usuarioId, String numeroDestino,
+			BigDecimal valorPedido, String comentario, String chaveIdempotencia, Pix pix) {
 
 		BigDecimal valor = valorPedido.setScale(2, RoundingMode.UNNECESSARY);
 
@@ -81,21 +107,26 @@ public class TransferenciaService {
 		// 3. Chave já usada? Devolve o comprovante original, sem transferir de novo.
 		Optional<Transacao> anterior = transacoes.findByChaveIdempotencia(chaveIdempotencia);
 		if (anterior.isPresent()) {
-			return repeticao(anterior.get(), origem, destino, valor);
+			return repeticao(anterior.get(), origem, destino, valor, comentario);
 		}
 
 		// 4. Regras de negócio. Nenhuma delas altera nada; se uma falhar, nada foi mexido.
+		// A chave Pix só é conferida aqui, depois da idempotência: repetir um Pix que já deu certo precisa
+		// devolver o comprovante, mesmo que a chave tenha sido excluída nesse meio-tempo.
+		if (pix != null) {
+			conferirChave(pix, destino);
+		}
 		origem.garantirQuePodeMovimentar();
 		destino.garantirQuePodeReceber();
 		origem.garantirSaldoSuficiente(valor);
 		Instant agora = Instant.now(relogio).truncatedTo(ChronoUnit.MICROS);
-		verificarLimiteNoturno(origem, valor, agora);
+		verificarLimite(origem, valor, agora);
 
 		// 5. Movimenta e registra: 1 transação e 2 lançamentos.
 		origem.debitar(valor);
 		destino.creditar(valor);
 		Transacao transacao = transacoes.save(
-				Transacao.transferencia(origem, destino, valor, agora, chaveIdempotencia));
+				Transacao.transferencia(origem, destino, valor, agora, chaveIdempotencia, pix != null, comentario));
 		lancamentos.save(Lancamento.debito(transacao, origem, valor));
 		lancamentos.save(Lancamento.credito(transacao, destino, valor));
 
@@ -125,31 +156,38 @@ public class TransferenciaService {
 				.orElseThrow(() -> new IllegalStateException("Conta " + contaId + " sumiu durante a transferência."));
 	}
 
-	/**
-	 * Das 20h às 6h, a soma do que sai da conta na mesma noite não pode passar do limite.
-	 * A soma é feita com a conta de origem travada, então duas transferências simultâneas
-	 * não conseguem, juntas, passar do limite.
-	 */
-	private void verificarLimiteNoturno(Conta origem, BigDecimal valor, Instant agora) {
-		JanelaNoturna janela = regras.janelaNoturna(geral.fusoHorario());
-		Optional<Instant> inicioDaNoite = janela.inicioDaNoiteAtual(agora);
-		if (inicioDaNoite.isEmpty()) {
-			return; // de dia, só o saldo limita
-		}
-
-		BigDecimal jaEnviado = transacoes.somarEnviadoDesde(origem.getId(), inicioDaNoite.get());
-		BigDecimal disponivel = regras.limiteNoturno().subtract(jaEnviado).max(BigDecimal.ZERO);
-		if (valor.compareTo(disponivel) > 0) {
-			throw new RegraDeNegocioException("Entre %dh e %dh, a soma das transferências é limitada a %s por noite. "
-					.formatted(janela.horaDeInicio(), janela.horaDeFim(), Dinheiro.formatar(regras.limiteNoturno()))
-					+ "Você ainda pode transferir %s até as %dh."
-							.formatted(Dinheiro.formatar(disponivel), janela.horaDeFim()));
+	/** A mesma resposta se a chave sumiu ou se é de outra conta, para não servir de busca disfarçada. */
+	private void conferirChave(Pix pix, Conta destino) {
+		boolean continuaDela = chavesPix.contaDaChave(pix.tipo(), pix.valor())
+				.filter(destino.getId()::equals).isPresent();
+		if (!continuaDela) {
+			throw new ConflitoException("Esta chave Pix mudou. Busque de novo e confira quem vai receber.");
 		}
 	}
 
+	/**
+	 * A soma do que sai da conta no mesmo período (dia ou noite) não pode passar do limite.
+	 * A soma é feita com a conta de origem travada, então duas transferências simultâneas
+	 * não conseguem, juntas, passar do limite.
+	 */
+	private void verificarLimite(Conta origem, BigDecimal valor, Instant agora) {
+		Situacao situacao = limites.situacao(origem, agora);
+		if (valor.compareTo(situacao.disponivel()) <= 0) {
+			return;
+		}
+		JanelaNoturna janela = limites.janela();
+		String limite = Dinheiro.formatar(situacao.limite());
+		String disponivel = Dinheiro.formatar(situacao.disponivel());
+		throw new RegraDeNegocioException(situacao.noite()
+				? "Entre %dh e %dh, a soma das transferências é limitada a %s por noite. Você ainda pode transferir %s até as %dh."
+						.formatted(janela.horaDeInicio(), janela.horaDeFim(), limite, disponivel, janela.horaDeFim())
+				: "Seu limite é de %s por dia, das %dh às %dh. Você ainda pode transferir %s hoje."
+						.formatted(limite, janela.horaDeFim(), janela.horaDeInicio(), disponivel));
+	}
+
 	private ResultadoIdempotente<ComprovanteTransferenciaResponse> repeticao(Transacao anterior, Conta origem,
-			Conta destino, BigDecimal valor) {
-		if (!anterior.ehAMesmaTransferencia(origem, destino, valor)) {
+			Conta destino, BigDecimal valor, String comentario) {
+		if (!anterior.ehAMesmaTransferencia(origem, destino, valor, comentario)) {
 			throw new ConflitoException("Esta chave de idempotência já foi usada em outra operação, com dados "
 					+ "diferentes. Gere uma chave nova para cada operação.");
 		}

@@ -161,6 +161,17 @@ public final class RequisicoesDeTeste {
 		return mvc.perform(requisicao);
 	}
 
+	/** Igual a transferir, com um comentário. */
+	public static ResultActions transferirComentando(MockMvc mvc, Sessao sessao, String chave, String contaDestino,
+			String valor, String comentarioEmJson) throws Exception {
+		return mvc.perform(post("/transferencias")
+				.header(HttpHeaders.AUTHORIZATION, sessao.bearer())
+				.header("Idempotency-Key", chave)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{ \"contaDestino\": \"" + contaDestino + "\", \"valor\": " + valor
+						+ ", \"comentario\": \"" + comentarioEmJson + "\" }"));
+	}
+
 	public static ResultActions buscarDestinatario(MockMvc mvc, Sessao sessao, String numero) throws Exception {
 		return mvc.perform(get("/contas/" + numero).header(HttpHeaders.AUTHORIZATION, sessao.bearer()));
 	}

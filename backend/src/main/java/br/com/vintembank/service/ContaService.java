@@ -15,9 +15,11 @@ import br.com.vintembank.repository.ContaRepository;
 public class ContaService {
 
 	private final ContaRepository contas;
+	private final LimiteDeConsultas limiteDeConsultas;
 
-	public ContaService(ContaRepository contas) {
+	public ContaService(ContaRepository contas, LimiteDeConsultas limiteDeConsultas) {
 		this.contas = contas;
+		this.limiteDeConsultas = limiteDeConsultas;
 	}
 
 	/** Conta BLOQUEADA também pode consultar; só não movimenta dinheiro. */
@@ -39,8 +41,8 @@ public class ContaService {
 		if (!GeradorNumeroConta.ehValido(numero)) {
 			throw new RequisicaoInvalidaException("Número de conta inválido. Confira os dígitos (formato 000000-0).");
 		}
-		Conta conta = contas.buscarComTitular(numero)
-				.orElseThrow(() -> new RecursoNaoEncontradoException("Conta não encontrada."));
+		Conta conta = limiteDeConsultas.buscar(usuarioId, () -> contas.buscarComTitular(numero)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("Conta não encontrada.")));
 		if (conta.getUsuario().getId().equals(usuarioId)) {
 			throw new RegraDeNegocioException("Esta é a sua própria conta. Informe a conta de quem vai receber.");
 		}

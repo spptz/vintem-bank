@@ -21,6 +21,8 @@ import br.com.vintembank.CpfsDeTeste;
 import br.com.vintembank.RelogioDeTeste;
 import br.com.vintembank.RequisicoesDeTeste.Sessao;
 import br.com.vintembank.TesteDeIntegracao;
+import br.com.vintembank.entity.TipoChavePix;
+import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.UsuarioRepository;
 
@@ -39,6 +41,9 @@ class ContaDeDemonstracaoTest {
 	private ContaRepository contas;
 
 	@Autowired
+	private ChavePixRepository chaves;
+
+	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	@Autowired
@@ -49,7 +54,7 @@ class ContaDeDemonstracaoTest {
 	@BeforeEach
 	void criar() {
 		relogio.fixarEmBrasilia("2026-12-18T14:00");
-		demonstracao = new ContaDeDemonstracao(usuarios, contas, passwordEncoder);
+		demonstracao = new ContaDeDemonstracao(usuarios, contas, chaves, passwordEncoder);
 		demonstracao.run(null);
 	}
 
@@ -74,10 +79,24 @@ class ContaDeDemonstracaoTest {
 	@Test
 	void reiniciarAApiNaoCriaOutra() {
 		long antes = usuarios.count();
+		long chavesAntes = chaves.count();
 
 		demonstracao.run(null);
 
 		assertThat(usuarios.count()).isEqualTo(antes);
+		assertThat(chaves.count()).isEqualTo(chavesAntes);
+	}
+
+	/** A conta que já está no site foi criada antes de existir Pix. */
+	@Test
+	void contaAntigaSemChaveGanhaUmaNaProximaSubida() {
+		Long contaId = contas.idPorNumero(ContaDeDemonstracao.NUMERO).orElseThrow();
+		chaves.deleteByContaId(contaId);
+		chaves.flush();
+
+		demonstracao.run(null);
+
+		assertThat(chaves.contaDaChave(TipoChavePix.EMAIL, ContaDeDemonstracao.CHAVE_PIX)).contains(contaId);
 	}
 
 	@Test

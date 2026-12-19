@@ -11,6 +11,7 @@ public record MeusDadosResponse(
 		@Schema(description = "Quando o cadastro foi feito (UTC)") Instant clienteDesde,
 		PerfilResponse cadastro,
 		@Schema(description = "Foto de perfil, um JPEG em Base64; nulo se não há foto") byte[] foto,
+		List<ChavePixResponse> chavesPix,
 		ContaResponse conta,
 		@Schema(description = "Histórico completo, do mais recente para o mais antigo")
 		List<ExtratoResponse.Item> lancamentos) {

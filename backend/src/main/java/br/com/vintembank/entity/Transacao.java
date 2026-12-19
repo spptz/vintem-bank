@@ -58,27 +58,43 @@ public class Transacao {
 	@Column(name = "chave_idempotencia", nullable = false, length = 64)
 	private String chaveIdempotencia;
 
+	/** Feita pela chave Pix do destino. A chave em si não é guardada: pode ser um dado pessoal. */
+	@Column(name = "via_pix", nullable = false)
+	private boolean viaPix;
+
+	/** Recado opcional de quem enviou. Os dois lados veem. */
+	@Column(length = 140)
+	private String comentario;
+
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Transacao() {
 	}
 
 	private Transacao(TipoTransacao tipo, BigDecimal valor, Conta contaOrigem, Conta contaDestino,
-			Instant dataHora, String chaveIdempotencia) {
+			Instant dataHora, String chaveIdempotencia, boolean viaPix, String comentario) {
 		this.tipo = tipo;
 		this.valor = valor;
 		this.contaOrigem = contaOrigem;
 		this.contaDestino = contaDestino;
 		this.dataHora = dataHora;
 		this.chaveIdempotencia = chaveIdempotencia;
+		this.viaPix = viaPix;
+		this.comentario = comentario;
 	}
 
 	public static Transacao deposito(Conta destino, BigDecimal valor, Instant dataHora, String chaveIdempotencia) {
-		return new Transacao(TipoTransacao.DEPOSITO, valor, null, destino, dataHora, chaveIdempotencia);
+		return new Transacao(TipoTransacao.DEPOSITO, valor, null, destino, dataHora, chaveIdempotencia, false,
+				null);
 	}
 
+	/**
+	 * @param viaPix     um Pix é uma transferência como outra qualquer; só muda como o destino foi encontrado
+	 * @param comentario null se não houver
+	 */
 	public static Transacao transferencia(Conta origem, Conta destino, BigDecimal valor, Instant dataHora,
-			String chaveIdempotencia) {
-		return new Transacao(TipoTransacao.TRANSFERENCIA, valor, origem, destino, dataHora, chaveIdempotencia);
+			String chaveIdempotencia, boolean viaPix, String comentario) {
+		return new Transacao(TipoTransacao.TRANSFERENCIA, valor, origem, destino, dataHora, chaveIdempotencia,
+				viaPix, comentario);
 	}
 
 	/**
@@ -91,10 +107,11 @@ public class Transacao {
 				&& this.valor.compareTo(valor) == 0;
 	}
 
-	/** Para a idempotência: mesma origem, mesmo destino e mesmo valor. */
-	public boolean ehAMesmaTransferencia(Conta origem, Conta destino, BigDecimal valor) {
+	/** Para a idempotência: mesma origem, mesmo destino, mesmo valor e mesmo comentário. */
+	public boolean ehAMesmaTransferencia(Conta origem, Conta destino, BigDecimal valor, String comentario) {
 		return tipo == TipoTransacao.TRANSFERENCIA
 				&& Objects.equals(contaOrigem.getId(), origem.getId())
+				&& Objects.equals(this.comentario, comentario)
 				&& Objects.equals(contaDestino.getId(), destino.getId())
 				&& this.valor.compareTo(valor) == 0;
 	}
@@ -121,6 +138,14 @@ public class Transacao {
 
 	public Instant getDataHora() {
 		return dataHora;
+	}
+
+	public String getComentario() {
+		return comentario;
+	}
+
+	public boolean isViaPix() {
+		return viaPix;
 	}
 
 	public String getChaveIdempotencia() {

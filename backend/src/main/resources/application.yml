@@ -83,10 +83,19 @@ vintem:
     valor-maximo: 10000.00
   transferencia:
     # Das 20h às 6h (horário de Brasília), a soma das transferências enviadas
-    # na mesma noite não pode passar de R$ 10.000,00. Durante o dia, só o saldo limita.
+    # na mesma noite não pode passar de R$ 10.000,00. De dia, vale o limite de cada conta.
     limite-noturno: 10000.00
     hora-de-inicio-da-noite: 20
     hora-de-fim-da-noite: 6
+  limite-diario:
+    # Das 6h às 20h, cada conta começa com R$ 20.000,00 (migration V7) e a pessoa pode ajustar.
+    maximo: 100000.00
+    # Diminuir vale na hora; aumentar, só depois disto.
+    espera-para-aumentar: 24h
+  limite-de-consultas:
+    # Buscas de destinatário (conta ou chave Pix) sem resultado, por pessoa. Freia quem procura nomes.
+    maximo: 20
+    periodo: 1h
 
 springdoc:
   swagger-ui:

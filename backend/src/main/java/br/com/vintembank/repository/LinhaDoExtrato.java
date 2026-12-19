@@ -26,5 +26,7 @@ public record LinhaDoExtrato(
 		String nomeOrigem,
 		String contaOrigem,
 		String nomeDestino,
-		String contaDestino) {
+		String contaDestino,
+		boolean viaPix,
+		String comentario) {
 }

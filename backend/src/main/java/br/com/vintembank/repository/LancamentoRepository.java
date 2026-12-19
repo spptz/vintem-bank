@@ -29,7 +29,7 @@ public interface LancamentoRepository extends RepositorioSomenteInclusao<Lancame
 	@Query(value = """
 			select new br.com.vintembank.repository.LinhaDoExtrato(
 				l.id, t.id, l.dataHora, l.tipo, t.tipo, l.valor, l.saldoApos,
-				titularOrigem.nome, origem.numero, titularDestino.nome, destino.numero)
+				titularOrigem.nome, origem.numero, titularDestino.nome, destino.numero, t.viaPix, t.comentario)
 			from Lancamento l
 				join l.transacao t
 				left join t.contaOrigem origem

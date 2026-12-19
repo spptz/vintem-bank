@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 252 automated tests.
+**Status:** live, with 301 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -66,12 +66,11 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 
 ### Next versions
 
-- [ ] Simulated Pix (Brazil's instant payment system), with keys
-- [ ] Daily transfer limit
-- [ ] Refunds
-- [ ] Virtual card
+- [x] Simulated Pix (Brazil's instant payment system), with keys *(API ready, screens in progress)*
+- [x] Optional message on transfers and Pix, seen by both sides *(API ready, screens in progress)*
+- [x] Adjustable daily transfer limit *(API ready, screens in progress)*
 - [ ] Spending chart
-- [ ] Admin panel
+- [ ] Admin panel, with refunds
 
 ## Technical decisions
 
@@ -106,7 +105,12 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response. One of the tests runs outside a shared transaction on purpose: the usual `@Transactional` tests hid a bug that only showed at commit time, where an unknown e-mail returned 500 instead of 401.
 - **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes.
 - **Per-address limit against bots:** at most 30 failed logins or sign-ups every 15 minutes, and 5 new accounts per hour, from the same internet address. It stops one common password from being tried against many accounts, which the per-user limit would never notice. Only failures count, so a whole classroom behind one address can still log in. Forging `X-Forwarded-For` doesn't help: Caddy discards what the client sends, and CI checks that. The count lives in memory, which is enough for a single API instance; several would need a shared store such as Redis.
-- **Nighttime limit:** from 8 p.m. to 6 a.m. (Brasília time), the sum of transfers sent in the same night is capped at R$ 10,000.00. Capping the sum, not each transfer, is what actually protects the customer.
+- **Transfer limits:** from 6 a.m. to 8 p.m. (Brasília time), each account has its own daily limit, starting at R$ 20,000.00. At night, the sum is capped at R$ 10,000.00 or at the account's own limit, whichever is lower. Capping the sum, not each transfer, is what actually protects the customer.
+- **Lowering the limit is instant; raising it takes 24 hours:** a thief holding an unlocked phone, even knowing the password, can't raise the limit and empty the account right away. Going back to the old limit after lowering it also waits. No scheduled job activates the increase: whoever reads the limit compares its start time with the clock.
+- **Pix keys always come from the customer's own profile:** the request carries only the key type. If it carried the value, anyone could register someone else's e-mail and receive their money. Known limitation: a real bank confirms ownership with a code by e-mail or SMS, which this project doesn't send.
+- **Pix goes to the account the person saw:** the transfer carries the account shown on the confirmation screen. If the key changed owners in between, it returns 409 instead of paying a stranger.
+- **Transfer messages are cleaned before saving:** up to 140 characters on a single line, without invisible control characters. Some of them reverse text direction on screen, so the recipient would read something other than what was sent.
+- **Recipient search can't be used to harvest names:** 20 searches without a result block the next ones for up to an hour. Keys are sent in the request body, never in the URL, where a CPF would end up in logs and browser history.
 - **Recipient confirmation:** before transferring, `GET /contas/{numero}` shows the recipient's name, masked CPF, institution, branch and account, like Brazil's Pix confirmation screen. Accounts that can't receive money don't have their data exposed.
 - **Receipts without balances:** a transfer receipt shows both parties but nobody's balance, because receipts are made to be shared.
 - **Someone else's transaction returns 404, not 403:** so nobody can find out which ids exist.
@@ -152,6 +156,7 @@ erDiagram
     USUARIO ||--o| FOTO_PERFIL : mostra
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
+    CONTA ||--o{ CHAVE_PIX : recebe
     TRANSACAO ||--|{ LANCAMENTO : gera
 
     USUARIO {
@@ -186,6 +191,16 @@ erDiagram
         varchar numero UK
         decimal saldo
         varchar status
+        decimal limite_diario
+        decimal limite_solicitado
+        datetime limite_vale_em
+    }
+    CHAVE_PIX {
+        bigint id PK
+        bigint conta_id FK
+        varchar tipo
+        varchar valor
+        datetime criada_em
     }
     TRANSACAO {
         bigint id PK
@@ -195,6 +210,8 @@ erDiagram
         bigint conta_destino_id FK
         datetime data_hora
         varchar chave_idempotencia UK
+        boolean via_pix
+        varchar comentario
     }
     LANCAMENTO {
         bigint id PK
@@ -243,6 +260,12 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/depositos` | Simulated deposit (requires `Idempotency-Key`) |
 | `GET` | `/contas/{numero}` | Shows who will receive the money, before confirming a transfer |
 | `POST` | `/transferencias` | Transfers to another account (requires `Idempotency-Key`) |
+| `GET` `POST` | `/pix/chaves` | Lists and registers Pix keys (up to 5) |
+| `DELETE` | `/pix/chaves/{id}` | Removes a Pix key |
+| `POST` | `/pix/consultas` | Shows who owns a Pix key, before confirming |
+| `POST` | `/pix/transferencias` | Transfers by Pix key (requires `Idempotency-Key`) |
+| `GET` | `/limites` | Current limit, how much was used and how much is left |
+| `PUT` | `/limites/diario` | Changes the daily limit |
 | `GET` | `/extrato` | Account statement, with date filter (`inicio`, `fim`) and pagination (`pagina`, `tamanho`) |
 | `GET` | `/transacoes/{id}` | Reopens a transaction receipt |
 
@@ -338,7 +361,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 252 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 301 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -357,6 +380,8 @@ There are 252 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Profile picture
 - [x] Production setup: containers, enforced HTTPS, security headers and CI
 - [x] Published on Azure
+- [x] Pix and daily limit: API
+- [ ] Front end: Pix and daily limit
 
 ## Author
 

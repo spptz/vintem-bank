@@ -31,7 +31,8 @@ public record ExtratoResponse(
 			@Schema(example = "Transferência enviada para Bruno Souza") String descricao,
 			@Schema(example = "250.00") BigDecimal valor,
 			@Schema(description = "Saldo logo depois deste lançamento", example = "750.00") BigDecimal saldoApos,
-			@Schema(description = "A outra pessoa da transferência; nulo em depósitos") Contraparte contraparte) {
+			@Schema(description = "A outra pessoa da transferência; nulo em depósitos") Contraparte contraparte,
+			@Schema(description = "Recado de quem enviou; nulo se não houver") String comentario) {
 	}
 
 	/** Só nome e conta: o CPF, mesmo mascarado, fica para o comprovante. */

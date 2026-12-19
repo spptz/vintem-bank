@@ -23,6 +23,22 @@ public final class Normalizacao {
 		return texto == null ? null : texto.strip();
 	}
 
+	/**
+	 * Deixa o comentário de uma transferência numa linha só, ou null se ele estiver vazio.
+	 *
+	 * Tira também os caracteres invisíveis de controle. Alguns invertem a direção do texto na tela, e quem
+	 * recebe leria uma coisa diferente da que foi escrita.
+	 */
+	public static String comentario(String texto) {
+		if (texto == null) {
+			return null;
+		}
+		String limpo = texto.replaceAll("\\s+", " ")
+				.replaceAll("[\\p{Cntrl}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]", "")
+				.strip();
+		return limpo.isEmpty() ? null : limpo;
+	}
+
 	/** "52998224725" vira "***.982.247-**". Mostra só o miolo, como nos comprovantes de banco. */
 	public static String mascararCpf(String cpf) {
 		String digitos = somenteDigitos(cpf);

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.vintembank.dto.AlterarPerfilRequest;
+import br.com.vintembank.dto.ChavePixResponse;
 import br.com.vintembank.dto.ContaResponse;
 import br.com.vintembank.dto.EnderecoRequest;
 import br.com.vintembank.dto.FotoResponse;
@@ -16,13 +17,16 @@ import br.com.vintembank.dto.PerfilResponse;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Endereco;
 import br.com.vintembank.entity.FotoPerfil;
+import br.com.vintembank.entity.TipoChavePix;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.ConflitoException;
 import br.com.vintembank.exception.ContaEncerradaException;
 import br.com.vintembank.exception.LoginBloqueadoException;
 import br.com.vintembank.exception.RecursoNaoEncontradoException;
+import br.com.vintembank.exception.RegraDeNegocioException;
 import br.com.vintembank.exception.RequisicaoInvalidaException;
 import br.com.vintembank.exception.SenhaIncorretaException;
+import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.EnderecoRepository;
 import br.com.vintembank.repository.FotoPerfilRepository;
@@ -43,16 +47,19 @@ public class PerfilService {
 	private final ContaRepository contas;
 	private final EnderecoRepository enderecos;
 	private final FotoPerfilRepository fotos;
+	private final ChavePixRepository chavesPix;
 	private final ExtratoService extrato;
 	private final TentativasDeSenha tentativas;
 	private final Clock relogio;
 
 	public PerfilService(UsuarioRepository usuarios, ContaRepository contas, EnderecoRepository enderecos,
-			FotoPerfilRepository fotos, ExtratoService extrato, TentativasDeSenha tentativas, Clock relogio) {
+			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ExtratoService extrato,
+			 TentativasDeSenha tentativas, Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.enderecos = enderecos;
 		this.fotos = fotos;
+		this.chavesPix = chavesPix;
 		this.extrato = extrato;
 		this.tentativas = tentativas;
 		this.relogio = relogio;
@@ -100,20 +107,27 @@ public class PerfilService {
 		if (usuarios.existsByEmailAndIdNot(email, usuario.getId())) {
 			throw new ConflitoException("Já existe uma conta com este e-mail.");
 		}
+		exigirQueNaoSejaChavePix(usuario, TipoChavePix.EMAIL, "Seu e-mail é uma chave Pix.");
 		usuario.alterarEmail(email);
 	}
 
 	@Transactional
 	public PerfilResponse salvarTelefone(Long usuarioId, String telefone) {
 		Usuario usuario = travarParaAlterar(usuarioId);
-		usuario.alterarTelefone(Normalizacao.somenteDigitos(telefone));
+		String novo = Normalizacao.somenteDigitos(telefone);
+		if (!novo.equals(usuario.getTelefone())) {
+			exigirQueNaoSejaChavePix(usuario, TipoChavePix.TELEFONE, "Seu telefone é uma chave Pix.");
+			usuario.alterarTelefone(novo);
+		}
 		return responder(usuario);
 	}
 
 	/** Excluir o que não existe não é erro: o resultado que a pessoa queria já é esse. */
 	@Transactional
 	public void excluirTelefone(Long usuarioId) {
-		travarParaAlterar(usuarioId).alterarTelefone(null);
+		Usuario usuario = travarParaAlterar(usuarioId);
+		exigirQueNaoSejaChavePix(usuario, TipoChavePix.TELEFONE, "Seu telefone é uma chave Pix.");
+		usuario.alterarTelefone(null);
 	}
 
 	/** Adiciona ou substitui o endereço inteiro. */
@@ -160,7 +174,15 @@ public class PerfilService {
 		Conta conta = contaDe(usuarioId);
 		return new MeusDadosResponse(Instant.now(relogio).truncatedTo(ChronoUnit.SECONDS), usuario.getCriadoEm(),
 				responder(usuario), fotos.findById(usuarioId).map(FotoPerfil::getConteudo).orElse(null),
+				chavesPix.findByContaIdOrderById(conta.getId()).stream().map(ChavePixResponse::de).toList(),
 				ContaResponse.de(conta), extrato.historicoCompleto(conta.getId()));
+	}
+
+	/** Uma chave sempre repete o dado do cadastro. Se ele mudasse sozinho, a chave apontaria para um dado antigo. */
+	private void exigirQueNaoSejaChavePix(Usuario usuario, TipoChavePix tipo, String motivo) {
+		if (chavesPix.existsByContaIdAndTipo(contaDe(usuario.getId()).getId(), tipo)) {
+			throw new RegraDeNegocioException(motivo + " Exclua a chave antes de mudar.");
+		}
 	}
 
 	private PerfilResponse responder(Usuario usuario) {

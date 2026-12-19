@@ -15,7 +15,7 @@ import java.util.Optional;
  * Exemplos com a janela 20h–6h:
  * - 23h do dia 18  → noite, começou às 20h do dia 18
  * - 2h do dia 19   → noite, começou às 20h do dia 18 (ontem)
- * - 14h do dia 19  → dia, sem limite
+ * - 14h do dia 19  → dia, que começou às 6h
  *
  * O fuso importa: o servidor pode estar em UTC, mas "20h" é 20h em Brasília.
  */
@@ -41,6 +41,11 @@ public record JanelaNoturna(int horaDeInicio, int horaDeFim, ZoneId fusoHorario)
 			return Optional.of(local.toLocalDate().minusDays(1).atTime(inicio).atZone(fusoHorario).toInstant());
 		}
 		return Optional.empty();
+	}
+
+	/** Quando o dia atual começou (às 6h). Só faz sentido de dia: use depois de inicioDaNoiteAtual dar vazio. */
+	public Instant inicioDoDiaAtual(Instant agora) {
+		return agora.atZone(fusoHorario).toLocalDate().atTime(horaDeFim, 0).atZone(fusoHorario).toInstant();
 	}
 
 }

@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** no ar, com 252 testes automatizados.
+**Status:** no ar, com 301 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -64,12 +64,11 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 ### Próximas versões
 
-- [ ] Pix simulado, com chave
-- [ ] Limite diário de transferência
-- [ ] Estorno
-- [ ] Cartão virtual
+- [x] Pix simulado, com chaves *(API pronta, telas em andamento)*
+- [x] Comentário opcional em transferências e Pix, visto pelos dois lados *(API pronta, telas em andamento)*
+- [x] Limite diário de transferência, ajustável *(API pronta, telas em andamento)*
 - [ ] Gráfico de gastos
-- [ ] Painel de administração
+- [ ] Painel de administração, com estorno
 
 ## Decisões técnicas
 
@@ -104,7 +103,12 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta. Um dos testes roda fora de uma transação única, de propósito: os testes com `@Transactional` escondiam um erro que só aparecia no commit, em que um e-mail inexistente dava 500 em vez de 401.
 - **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). Erros pelo e-mail e pelo CPF somam juntos, e a linha do usuário é travada durante o login, para que tentativas simultâneas não escapem do limite. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos.
 - **Limite por endereço, contra robôs:** no máximo 30 logins ou cadastros com erro a cada 15 minutos, e 5 contas novas por hora, do mesmo endereço de internet. Isso impede testar uma senha comum em muitas contas, o que o limite por usuário nunca perceberia. Só os erros contam, então uma sala inteira atrás do mesmo endereço consegue entrar. Falsificar o `X-Forwarded-For` não adianta: o Caddy descarta o que o cliente manda, e o CI confere isso. A contagem fica na memória, o que basta para uma API só; com várias, seria preciso um armazenamento comum, como o Redis.
-- **Limite noturno:** das 20h às 6h (horário de Brasília), a soma das transferências enviadas na mesma noite é limitada a R$ 10.000,00. Somar, e não limitar cada transferência, é o que protege de fato.
+- **Limites de transferência:** das 6h às 20h (horário de Brasília), cada conta tem o seu limite diário, que começa em R$ 20.000,00. À noite, a soma é limitada a R$ 10.000,00 ou ao limite da conta, o que for menor. Somar, e não limitar cada transferência, é o que protege de fato.
+- **Diminuir o limite vale na hora; aumentar leva 24 horas:** quem pega um celular desbloqueado, mesmo sabendo a senha, não consegue aumentar o limite e esvaziar a conta em seguida. Voltar ao limite antigo depois de diminuir também espera. Nenhuma tarefa agendada ativa o aumento: quem lê o limite compara a hora marcada com o relógio.
+- **A chave Pix vem sempre do cadastro da própria pessoa:** a requisição leva só o tipo da chave. Se levasse o valor, qualquer um registraria o e-mail de outra pessoa e receberia no lugar dela. Limite conhecido: um banco real confirma a posse com um código por e-mail ou SMS, que este projeto não envia.
+- **O Pix vai para a conta que a pessoa viu:** a transferência leva a conta mostrada na confirmação. Se a chave mudou de dono nesse meio-tempo, a resposta é 409, em vez de pagar um estranho.
+- **O comentário é limpo antes de ser salvo:** até 140 caracteres, numa linha só, sem caracteres invisíveis de controle. Alguns deles invertem a direção do texto na tela, e quem recebe leria algo diferente do que foi enviado.
+- **A busca de destinatário não serve para colher nomes:** 20 buscas sem resultado bloqueiam as próximas por até uma hora. A chave vai no corpo da requisição, nunca na URL, onde um CPF ficaria em logs e no histórico do navegador.
 - **Confirmação do destinatário:** antes de transferir, `GET /contas/{numero}` mostra nome, CPF mascarado, instituição, agência e conta, como a tela do Pix. Contas que não podem receber não têm os dados expostos.
 - **Comprovante sem saldo:** o comprovante de transferência mostra as duas partes, mas não o saldo de ninguém, porque é feito para ser compartilhado.
 - **Transação de outra pessoa dá 404, não 403:** assim ninguém descobre quais ids existem.
@@ -150,6 +154,7 @@ erDiagram
     USUARIO ||--o| FOTO_PERFIL : mostra
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
+    CONTA ||--o{ CHAVE_PIX : recebe
     TRANSACAO ||--|{ LANCAMENTO : gera
 
     USUARIO {
@@ -184,6 +189,16 @@ erDiagram
         varchar numero UK
         decimal saldo
         varchar status
+        decimal limite_diario
+        decimal limite_solicitado
+        datetime limite_vale_em
+    }
+    CHAVE_PIX {
+        bigint id PK
+        bigint conta_id FK
+        varchar tipo
+        varchar valor
+        datetime criada_em
     }
     TRANSACAO {
         bigint id PK
@@ -193,6 +208,8 @@ erDiagram
         bigint conta_destino_id FK
         datetime data_hora
         varchar chave_idempotencia UK
+        boolean via_pix
+        varchar comentario
     }
     LANCAMENTO {
         bigint id PK
@@ -241,6 +258,12 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/depositos` | Depósito simulado (exige `Idempotency-Key`) |
 | `GET` | `/contas/{numero}` | Mostra quem vai receber, antes de confirmar uma transferência |
 | `POST` | `/transferencias` | Transfere para outra conta (exige `Idempotency-Key`) |
+| `GET` `POST` | `/pix/chaves` | Lista e cadastra chaves Pix (até 5) |
+| `DELETE` | `/pix/chaves/{id}` | Exclui uma chave Pix |
+| `POST` | `/pix/consultas` | Mostra de quem é uma chave, antes de confirmar |
+| `POST` | `/pix/transferencias` | Transfere por chave Pix (exige `Idempotency-Key`) |
+| `GET` | `/limites` | O limite atual, quanto já foi usado e quanto resta |
+| `PUT` | `/limites/diario` | Altera o limite diário |
 | `GET` | `/extrato` | Lançamentos da conta, com filtro por período (`inicio`, `fim`) e paginação (`pagina`, `tamanho`) |
 | `GET` | `/transacoes/{id}` | Reabre o comprovante de uma transação |
 
@@ -336,7 +359,7 @@ cd backend
 ./mvnw test
 ```
 
-São 252 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 301 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -355,6 +378,8 @@ São 252 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Foto de perfil
 - [x] Preparação para produção: containers, HTTPS obrigatório, cabeçalhos de segurança e CI
 - [x] Publicado na Azure
+- [x] Pix e limite diário: API
+- [ ] Front-end: Pix e limite diário
 
 ## Autor
 

@@ -1,5 +1,8 @@
 package br.com.vintembank.controller;
 
+import static br.com.vintembank.RequisicoesDeTeste.transferirComentando;
+import static br.com.vintembank.RequisicoesDeTeste.extrato;
+import static br.com.vintembank.RequisicoesDeTeste.comprovante;
 import static br.com.vintembank.RequisicoesDeTeste.cadastrarELogar;
 import static br.com.vintembank.RequisicoesDeTeste.consultarConta;
 import static br.com.vintembank.RequisicoesDeTeste.depositar;
@@ -16,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -226,6 +230,52 @@ class TransferenciaTest {
 		transferir(mvc, semToken, "chave-sem-token", joao.numeroConta(), "10.00").andExpect(status().isUnauthorized());
 	}
 
+	// ---------- comentário ----------
+
+	@Test
+	void oComentarioApareceParaOsDoisNoComprovanteENoExtrato() throws Exception {
+		String resposta = transferirComentando(mvc, maria, "transf-coment-1", joao.numeroConta(), "10.00",
+				"  Pizza \\n de   sexta 🍕 ")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.comentario").value("Pizza de sexta 🍕"))
+				.andReturn().getResponse().getContentAsString();
+
+		comprovante(mvc, joao, JsonPath.read(resposta, "$.transacaoId"))
+				.andExpect(jsonPath("$.comentario").value("Pizza de sexta 🍕"));
+		extrato(mvc, joao, "").andExpect(jsonPath("$.itens[0].comentario").value("Pizza de sexta 🍕"));
+	}
+
+	@Test
+	void comentarioEhOpcionalETemNoMaximo140Caracteres() throws Exception {
+		transferir(mvc, maria, "transf-coment-1", joao.numeroConta(), "10.00")
+				.andExpect(status().isCreated()).andExpect(jsonPath("$.comentario").isEmpty());
+		transferirComentando(mvc, maria, "transf-coment-2", joao.numeroConta(), "10.00", "   ")
+				.andExpect(status().isCreated()).andExpect(jsonPath("$.comentario").isEmpty());
+		transferirComentando(mvc, maria, "transf-coment-3", joao.numeroConta(), "10.00", "a".repeat(140))
+				.andExpect(status().isCreated());
+		transferirComentando(mvc, maria, "transf-coment-4", joao.numeroConta(), "10.00", "a".repeat(141))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos[0].campo").value("comentario"));
+	}
+
+	/** U+202E inverte o texto na tela: "R$ 001" seria lido como "R$ 100". */
+	@Test
+	void caracteresInvisiveisQueEnganamALeituraSaoTirados() throws Exception {
+		transferirComentando(mvc, maria, "transf-coment-1", joao.numeroConta(), "10.00", "Pago \\u202E001 reais\\u0007")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.comentario").value("Pago 001 reais"));
+	}
+
+	@Test
+	void mesmaChaveComOutroComentarioDa409() throws Exception {
+		transferirComentando(mvc, maria, "transf-coment-1", joao.numeroConta(), "10.00", "Almoço")
+				.andExpect(status().isCreated());
+		transferirComentando(mvc, maria, "transf-coment-1", joao.numeroConta(), "10.00", "Almoço")
+				.andExpect(status().isCreated()).andExpect(header().string("Idempotent-Replayed", "true"));
+		transferirComentando(mvc, maria, "transf-coment-1", joao.numeroConta(), "10.00", "Jantar")
+				.andExpect(status().isConflict());
+	}
+
 	// ---------- limite noturno (20h às 6h, R$ 10.000,00 somados) ----------
 
 	@Test
@@ -265,7 +315,7 @@ class TransferenciaTest {
 	}
 
 	@Test
-	void deDiaNaoHaTetoETransferenciasDoDiaNaoContamParaANoite() throws Exception {
+	void oQueSaiuDeDiaNaoContaParaANoite() throws Exception {
 		depositar(mvc, maria, "deposito-extra-1", "10000.00").andExpect(status().isCreated());
 		depositar(mvc, maria, "deposito-extra-2", "10000.00").andExpect(status().isCreated());
 

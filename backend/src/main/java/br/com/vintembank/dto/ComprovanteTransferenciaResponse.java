@@ -16,6 +16,8 @@ public record ComprovanteTransferenciaResponse(
 		@Schema(example = "TRANSFERENCIA") TipoTransacao tipo,
 		@Schema(example = "250.00") BigDecimal valor,
 		@Schema(description = "Data e hora da operação (UTC)") Instant dataHora,
+		@Schema(description = "true se o destino foi encontrado por uma chave Pix") boolean viaPix,
+		@Schema(description = "Recado de quem enviou; nulo se não houver", example = "Pizza de sexta") String comentario,
 		@Schema(description = "Quem enviou") TitularResponse origem,
 		@Schema(description = "Quem recebeu") TitularResponse destino) implements Comprovante {
 
@@ -25,6 +27,8 @@ public record ComprovanteTransferenciaResponse(
 				transacao.getTipo(),
 				transacao.getValor(),
 				transacao.getDataHora(),
+				transacao.isViaPix(),
+				transacao.getComentario(),
 				TitularResponse.de(transacao.getContaOrigem()),
 				TitularResponse.de(transacao.getContaDestino()));
 	}

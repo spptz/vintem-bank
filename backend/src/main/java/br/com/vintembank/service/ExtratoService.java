@@ -83,17 +83,18 @@ public class ExtratoService {
 		if (linha.tipoTransacao() == TipoTransacao.DEPOSITO) {
 			return item(linha, "Depósito", null);
 		}
+		// "Pix enviado", mas "Transferência enviada".
 		if (linha.tipo() == TipoLancamento.DEBITO) {
-			return item(linha, "Transferência enviada para " + linha.nomeDestino(),
+			return item(linha, (linha.viaPix() ? "Pix enviado para " : "Transferência enviada para ") + linha.nomeDestino(),
 					new Contraparte(linha.nomeDestino(), linha.contaDestino()));
 		}
-		return item(linha, "Transferência recebida de " + linha.nomeOrigem(),
+		return item(linha, (linha.viaPix() ? "Pix recebido de " : "Transferência recebida de ") + linha.nomeOrigem(),
 				new Contraparte(linha.nomeOrigem(), linha.contaOrigem()));
 	}
 
 	private static Item item(LinhaDoExtrato linha, String descricao, Contraparte contraparte) {
 		return new Item(linha.lancamentoId(), linha.transacaoId(), linha.dataHora(), linha.tipo(), descricao,
-				linha.valor(), linha.saldoApos(), contraparte);
+				linha.valor(), linha.saldoApos(), contraparte, linha.comentario());
 	}
 
 	private static void validarPaginacao(int pagina, int tamanho) {

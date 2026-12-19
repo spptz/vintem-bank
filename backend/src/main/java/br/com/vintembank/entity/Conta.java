@@ -1,6 +1,9 @@
 package br.com.vintembank.entity;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -24,6 +27,9 @@ import jakarta.persistence.Table;
 @Table(name = "conta")
 public class Conta {
 
+	/** O mesmo valor padrão da migration V7, para as contas que já existiam. */
+	private static final BigDecimal LIMITE_INICIAL = new BigDecimal("20000.00");
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -45,6 +51,16 @@ public class Conta {
 	@Column(nullable = false, length = 20)
 	private StatusConta status;
 
+	/** Quanto pode sair das 6h às 20h. Use limiteDiarioEm: um aumento pedido pode já estar valendo. */
+	@Column(name = "limite_diario", nullable = false, precision = 19, scale = 2)
+	private BigDecimal limiteDiario;
+
+	@Column(name = "limite_solicitado", precision = 19, scale = 2)
+	private BigDecimal limiteSolicitado;
+
+	@Column(name = "limite_vale_em")
+	private Instant limiteValeEm;
+
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Conta() {
 	}
@@ -54,6 +70,7 @@ public class Conta {
 		this.numero = numero;
 		this.saldo = new BigDecimal("0.00");
 		this.status = StatusConta.ATIVA;
+		this.limiteDiario = LIMITE_INICIAL;
 	}
 
 	public Long getId() {
@@ -74,6 +91,36 @@ public class Conta {
 
 	public StatusConta getStatus() {
 		return status;
+	}
+
+	public BigDecimal getLimiteSolicitado() {
+		return limiteSolicitado;
+	}
+
+	// ---------- limite diário ----------
+
+	public BigDecimal limiteDiarioEm(Instant agora) {
+		boolean aumentoJaVale = limiteValeEm != null && !agora.isBefore(limiteValeEm);
+		return aumentoJaVale ? limiteSolicitado : limiteDiario;
+	}
+
+	/** Quando um aumento pedido passa a valer, ou vazio se não há nenhum esperando. */
+	public Optional<Instant> aumentoPendenteEm(Instant agora) {
+		return Optional.ofNullable(limiteValeEm).filter(agora::isBefore);
+	}
+
+	/** Até o limite atual, vale na hora e cancela um aumento pendente. Acima dele, só depois da espera. */
+	public void definirLimiteDiario(BigDecimal novo, Instant agora, Duration espera) {
+		BigDecimal atual = limiteDiarioEm(agora);
+		if (novo.compareTo(atual) > 0) {
+			limiteDiario = atual;
+			limiteSolicitado = novo;
+			limiteValeEm = agora.plus(espera);
+		} else {
+			limiteDiario = novo;
+			limiteSolicitado = null;
+			limiteValeEm = null;
+		}
 	}
 
 	// ---------- regras de movimentação ----------
