@@ -10,7 +10,7 @@ import { CampoTexto } from '../components/CampoTexto'
 import { CartaoComprovante } from '../components/CartaoComprovante'
 import { SaldoDisponivel } from '../components/SaldoDisponivel'
 import { useDados } from '../hooks/useDados'
-import { contaValida, formatarConta, novaChaveDeIdempotencia } from '../util/conta'
+import { CONTA_DE_DEMONSTRACAO, contaValida, formatarConta, novaChaveDeIdempotencia } from '../util/conta'
 import { formatarMoeda } from '../util/formato'
 
 /**
@@ -164,21 +164,38 @@ function Formulario(props: FormularioProps) {
       />
       {erro && <Alerta>{erro}</Alerta>}
 
-      <CampoTexto
-        rotulo="Conta de destino"
-        name="conta"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="000000-0"
-        autoFocus
-        value={conta}
-        onChange={(e) => {
-          props.aoMudarConta(formatarConta(e.target.value))
-          setErros((atual) => ({ ...atual, conta: undefined }))
-        }}
-        erro={erros.conta}
-        dica="Agência 0001, Vintém Bank."
-      />
+      <div>
+        <CampoTexto
+          rotulo="Conta de destino"
+          name="conta"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="000000-0"
+          autoFocus
+          value={conta}
+          onChange={(e) => {
+            props.aoMudarConta(formatarConta(e.target.value))
+            setErros((atual) => ({ ...atual, conta: undefined }))
+          }}
+          erro={erros.conta}
+          dica="Agência 0001, Vintém Bank."
+        />
+        {conta !== CONTA_DE_DEMONSTRACAO && (
+          <p className="mt-1 text-sm text-tinta-suave">
+            Não tem para quem enviar?{' '}
+            <button
+              type="button"
+              onClick={() => {
+                props.aoMudarConta(CONTA_DE_DEMONSTRACAO)
+                setErros((atual) => ({ ...atual, conta: undefined }))
+              }}
+              className="font-semibold text-azul hover:underline"
+            >
+              Usar a conta de demonstração
+            </button>
+          </p>
+        )}
+      </div>
       <CampoDinheiro
         rotulo="Valor"
         centavos={centavos}

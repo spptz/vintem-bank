@@ -8,9 +8,26 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end (249 automated tests) and front end complete; deployment in progress.
+**Status:** live, with 252 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
+
+## Try it
+
+**[Open Vintém Bank](https://vintem-bank.northcentralus.cloudapp.azure.com)** (the interface is in Portuguese)
+
+1. On **Abrir conta**, click **Preencher com dados fictícios** and create the account. No real data needed.
+2. Make a simulated deposit: **Transferir → Depositar**.
+3. Transfer to the demo account by clicking **Usar a conta de demonstração**.
+4. Open **Extrato** and click an entry to see its receipt.
+
+<img src="docs/imagens/inicio.png" alt="Home screen with balance and latest entries" width="100%">
+
+<p align="center">
+  <img src="docs/imagens/celular-inicio.png" alt="Home screen on a phone" width="31%">
+  <img src="docs/imagens/celular-confirmar.png" alt="Transfer confirmation showing the recipient" width="31%">
+  <img src="docs/imagens/celular-perfil.png" alt="Profile menu" width="31%">
+</p>
 
 ## Highlights
 
@@ -121,6 +138,11 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Account number with a check digit:** six random digits plus a mod-11 check digit (e.g. `482913-1`), validated by a custom Bean Validation annotation (`@NumeroDeConta`).
 - **Injectable clock:** time-dependent rules use a `Clock`, so tests can simulate 11 p.m. or 2 a.m. at any time of day.
 
+## Easy to try
+
+- **Made-up sign-up data in one click:** nobody should type their own CPF into a stranger's project. The button draws a name, a CPF that passes the check digits, an address at `example.com` (reserved for examples) and a password.
+- **A demo account that only receives:** created when the API starts, with a random password nobody knows. A shared login would be renamed or closed by the first visitor.
+
 ## Data model
 
 ```mermaid
@@ -230,6 +252,7 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 vintem-bank/
 ├── backend/             Java API with Spring Boot
 ├── frontend/            React + TypeScript UI (Vite, Tailwind CSS)
+├── docs/                Screenshots
 ├── scripts/             Server setup, updates, backups and checks for the deployed site
 ├── docker-compose.yml   MySQL for development
 ├── docker-compose.prod.yml  The whole system, as in production
@@ -315,7 +338,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 249 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 252 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -333,7 +356,7 @@ There are 249 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Front end: profile and account security
 - [x] Profile picture
 - [x] Production setup: containers, enforced HTTPS, security headers and CI
-- [ ] Publish to a server
+- [x] Published on Azure
 
 ## Author
 

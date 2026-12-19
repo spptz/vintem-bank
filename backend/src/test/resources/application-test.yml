@@ -2,6 +2,7 @@
 vintem:
   jwt:
     segredo: segredo-usado-apenas-nos-testes-automatizados-0123456789
+  conta-de-demonstracao: false
   # Todos os testes saem do mesmo endereço, então o limite atrapalharia. Ele é testado em LimitePorOrigemTest.
   limite-por-origem:
     falhas:

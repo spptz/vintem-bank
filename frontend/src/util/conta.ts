@@ -19,6 +19,9 @@ export function contaValida(texto: string): boolean {
   return (dv >= 10 ? 0 : dv) === Number(texto[7])
 }
 
+/** Uma conta que existe só para receber (ContaDeDemonstracao, no back-end). */
+export const CONTA_DE_DEMONSTRACAO = '123456-0'
+
 /**
  * Chave de idempotência para uma operação de dinheiro. Se o mesmo pedido for
  * reenviado (internet caiu, clique duplo), a API reconhece a chave e devolve

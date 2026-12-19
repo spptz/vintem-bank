@@ -7,6 +7,7 @@ import { Botao } from '../components/Botao'
 import { CampoSenha } from '../components/CampoSenha'
 import { CampoTexto } from '../components/CampoTexto'
 import { useEnvio } from '../hooks/useEnvio'
+import { gerarDadosFicticios } from '../util/dadosFicticios'
 import { cpfValido, formatarCpf } from '../util/cpf'
 import { erroNaSenhaNova, erroNoEmail, erroNoNome } from '../util/validacao'
 
@@ -28,11 +29,23 @@ export function Cadastro() {
   // Um único estado com o formulário inteiro, tipado pelo próprio CadastroRequest.
   const [dados, setDados] = useState<CadastroRequest>({ nome: '', cpf: '', email: '', senha: '' })
   const { enviando, erro, erros, enviar, limparErro } = useEnvio()
+  // Guarda os dados gerados para mostrar a senha, que no campo aparece escondida.
+  const [gerados, setGerados] = useState<CadastroRequest | null>(null)
+
+  // Se a pessoa trocar o e-mail ou a senha, o lembrete estaria errado: ele some.
+  const lembrete = gerados && dados.email === gerados.email && dados.senha === gerados.senha ? gerados : null
 
   function alterar(campo: keyof CadastroRequest, valor: string) {
     setDados((atual) => ({ ...atual, [campo]: valor }))
     // Some com o erro do campo assim que a pessoa começa a corrigi-lo.
     limparErro(campo)
+  }
+
+  function preencherComDadosFicticios() {
+    const novos = gerarDadosFicticios()
+    setDados(novos)
+    setGerados(novos)
+    for (const campo of Object.keys(novos)) limparErro(campo)
   }
 
   function aoEnviar(evento: SubmitEvent<HTMLFormElement>) {
@@ -50,6 +63,31 @@ export function Cadastro() {
 
       <form onSubmit={aoEnviar} noValidate className="mt-8 flex flex-col gap-5">
         {erro && <Alerta>{erro}</Alerta>}
+
+        <div className="rounded-xl border border-cobre/40 bg-cobre-claro p-4">
+          <p className="text-sm">
+            Este banco é fictício. <strong className="font-semibold">Não use seus dados reais</strong>, nem uma senha que
+            você usa em outro lugar.
+          </p>
+          <button
+            type="button"
+            onClick={preencherComDadosFicticios}
+            className="mt-2 text-sm font-semibold text-azul hover:underline"
+          >
+            {lembrete ? 'Gerar outros dados' : 'Preencher com dados fictícios'}
+          </button>
+          <div role="status">
+            {lembrete && (
+              <p className="mt-2 border-t border-cobre/30 pt-2 text-sm">
+                Para entrar de novo depois, anote:
+                <br />
+                <span className="font-medium break-all">{lembrete.email}</span>
+                <br />
+                senha <span className="font-medium">{lembrete.senha}</span>
+              </p>
+            )}
+          </div>
+        </div>
 
         <CampoTexto
           rotulo="Nome completo"

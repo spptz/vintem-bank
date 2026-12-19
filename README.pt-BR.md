@@ -8,9 +8,26 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end (249 testes automatizados) e front-end concluídos; deploy em andamento.
+**Status:** no ar, com 252 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
+
+## Experimente
+
+**[Abrir o Vintém Bank](https://vintem-bank.northcentralus.cloudapp.azure.com)**
+
+1. Em **Abrir conta**, clique em **Preencher com dados fictícios** e crie a conta. Não precisa de nenhum dado real.
+2. Faça um depósito simulado: **Transferir → Depositar**.
+3. Transfira para a conta de demonstração, clicando em **Usar a conta de demonstração**.
+4. Abra o **Extrato** e clique num lançamento para ver o comprovante.
+
+<img src="docs/imagens/inicio.png" alt="Tela inicial com saldo e últimos lançamentos" width="100%">
+
+<p align="center">
+  <img src="docs/imagens/celular-inicio.png" alt="Tela inicial no celular" width="31%">
+  <img src="docs/imagens/celular-confirmar.png" alt="Confirmação da transferência, com quem vai receber" width="31%">
+  <img src="docs/imagens/celular-perfil.png" alt="Menu do perfil" width="31%">
+</p>
 
 ## Destaques
 
@@ -118,6 +135,11 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Erros padronizados:** todas as respostas de erro seguem o formato `ProblemDetail` (RFC 9457), com mensagens em português, centralizadas num `@RestControllerAdvice`.
 - **Número de conta com dígito verificador:** seis dígitos aleatórios e um dígito calculado por módulo 11 (ex.: `482913-1`), validado por uma anotação própria do Bean Validation (`@NumeroDeConta`).
 - **Relógio injetável:** as regras que dependem de hora usam um `Clock`, então os testes simulam 23h ou 2h da manhã a qualquer hora do dia.
+
+## Fácil de experimentar
+
+- **Dados de cadastro inventados num clique:** ninguém deveria digitar o próprio CPF no projeto de um desconhecido. O botão sorteia um nome, um CPF que passa nos dígitos verificadores, um endereço em `example.com` (reservado para exemplos) e uma senha.
+- **Uma conta de demonstração que só recebe:** criada quando a API sobe, com uma senha aleatória que ninguém conhece. Um login compartilhado seria renomeado ou encerrado pelo primeiro visitante.
 
 ## Modelo de dados
 
@@ -228,6 +250,7 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 vintem-bank/
 ├── backend/             API em Java com Spring Boot
 ├── frontend/            Interface em React com TypeScript (Vite, Tailwind CSS)
+├── docs/                Capturas de tela
 ├── scripts/             Instalação do servidor, atualização, backup e conferência do site
 ├── docker-compose.yml   MySQL para desenvolvimento
 ├── docker-compose.prod.yml  O sistema inteiro, como em produção
@@ -313,7 +336,7 @@ cd backend
 ./mvnw test
 ```
 
-São 249 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 252 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -331,7 +354,7 @@ São 249 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Front-end: perfil e segurança da conta
 - [x] Foto de perfil
 - [x] Preparação para produção: containers, HTTPS obrigatório, cabeçalhos de segurança e CI
-- [ ] Publicação num servidor
+- [x] Publicado na Azure
 
 ## Autor
 

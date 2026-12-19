@@ -76,6 +76,8 @@ vintem:
     cadastros:
       maximo: 5
       periodo: 1h
+  # Cria, ao subir, uma conta que só recebe, para quem visita o site testar uma transferência.
+  conta-de-demonstracao: true
   deposito:
     # Maior valor aceito num único depósito simulado.
     valor-maximo: 10000.00

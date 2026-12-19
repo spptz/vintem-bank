@@ -33,7 +33,19 @@ export function LinhaDeLancamento({ item, detalhe, oculto, mostrarSaldo = false 
           {entrada ? <IconeEntrada /> : <IconeSaida />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{item.descricao}</span>
+          <span className="block truncate font-medium">
+            {item.contraparte ? (
+              <>
+                {/* Na tela estreita, "Transferência enviada para..." cortaria justo o nome da pessoa. */}
+                <span className="sm:hidden">
+                  {entrada ? 'De' : 'Para'} {item.contraparte.nome}
+                </span>
+                <span className="hidden sm:inline">{item.descricao}</span>
+              </>
+            ) : (
+              item.descricao
+            )}
+          </span>
           <span className="block text-sm text-tinta-suave">{detalhe}</span>
         </span>
         <span className="shrink-0 text-right">

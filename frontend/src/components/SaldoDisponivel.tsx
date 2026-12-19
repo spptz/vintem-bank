@@ -13,8 +13,9 @@ interface SaldoDisponivelProps {
 export function SaldoDisponivel({ conta, carregando, acao }: SaldoDisponivelProps) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl bg-azul-claro px-4 py-3 text-sm">
-      <span className="text-tinta-suave">Saldo disponível</span>
-      <span className="flex items-center gap-3">
+      {/* No celular, o valor fica embaixo do rótulo, para sobrar espaço para a ação. */}
+      <span className="flex flex-1 flex-col justify-between gap-x-3 sm:flex-row">
+        <span className="text-tinta-suave">Saldo disponível</span>
         {conta ? (
           <span className="font-semibold tabular-nums">{formatarMoeda(conta.saldo)}</span>
         ) : carregando ? (
@@ -22,8 +23,8 @@ export function SaldoDisponivel({ conta, carregando, acao }: SaldoDisponivelProp
         ) : (
           <span className="text-tinta-suave">indisponível</span>
         )}
-        {acao}
       </span>
+      {acao && <span className="shrink-0">{acao}</span>}
     </div>
   )
 }
