@@ -19,8 +19,8 @@ export function contaValida(texto: string): boolean {
   return (dv >= 10 ? 0 : dv) === Number(texto[7])
 }
 
-/** Uma conta que existe só para receber (ContaDeDemonstracao, no back-end). */
-export const CONTA_DE_DEMONSTRACAO = '123456-0'
+/** A chave Pix de uma conta que existe só para receber (ContaDeDemonstracao, no back-end). */
+export const CHAVE_DE_DEMONSTRACAO = 'demonstracao@vintem.invalid'
 
 /**
  * Chave de idempotência para uma operação de dinheiro. Se o mesmo pedido for

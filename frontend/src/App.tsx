@@ -13,6 +13,7 @@ import { Movimentar } from './pages/Movimentar'
 import { NaoEncontrada } from './pages/NaoEncontrada'
 import { DadosPessoais } from './pages/perfil/DadosPessoais'
 import { Perfil } from './pages/perfil/Perfil'
+import { PixELimites } from './pages/perfil/PixELimites'
 import { Privacidade } from './pages/perfil/Privacidade'
 import { Seguranca } from './pages/perfil/Seguranca'
 
@@ -41,6 +42,7 @@ export default function App() {
                 <Route path="/transferir" element={<Movimentar />} />
                 <Route path="/perfil" element={<Perfil />} />
                 <Route path="/perfil/dados" element={<DadosPessoais />} />
+                <Route path="/perfil/pix" element={<PixELimites />} />
                 <Route path="/perfil/seguranca" element={<Seguranca />} />
                 <Route path="/perfil/privacidade" element={<Privacidade />} />
               </Route>

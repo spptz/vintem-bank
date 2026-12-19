@@ -57,6 +57,8 @@ export interface ItemDoExtrato {
   saldoApos: number
   /** A outra pessoa da transferência; null em depósitos. */
   contraparte: { nome: string; conta: string } | null
+  /** Recado de quem enviou; null se não houver. */
+  comentario: string | null
 }
 
 export interface ExtratoResponse {
@@ -93,6 +95,8 @@ export interface ComprovanteTransferencia {
   transacaoId: number
   valor: number
   dataHora: string
+  viaPix: boolean
+  comentario: string | null
   origem: Titular
   destino: Titular
 }
@@ -126,6 +130,30 @@ export interface Perfil {
 /** Resposta de PUT /perfil/foto. */
 export interface FotoResponse {
   fotoAtualizadaEm: string
+}
+
+export type TipoChavePix = 'CPF' | 'EMAIL' | 'TELEFONE' | 'ALEATORIA'
+
+export interface ChavePix {
+  id: number
+  tipo: TipoChavePix
+  /** Telefone só com dígitos; CPF já mascarado. */
+  valor: string
+  criadaEm: string
+}
+
+/** GET /limites: quanto dá para transferir no período atual. */
+export interface Limites {
+  limiteDiario: number
+  limiteMaximo: number
+  /** DIA: das 6h às 20h. NOITE: das 20h às 6h. */
+  periodo: 'DIA' | 'NOITE'
+  /** O que vale agora; à noite pode ser menor que o limite diário. */
+  limiteAgora: number
+  usado: number
+  disponivel: number
+  /** Aumento pedido que ainda não vale. */
+  aumento: { valor: number; valeEm: string } | null
 }
 
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */

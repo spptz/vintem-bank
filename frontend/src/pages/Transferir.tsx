@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { ErroDaApi } from '../api/cliente'
-import type { ComprovanteTransferencia, Conta, Titular } from '../api/tipos'
+import type { ComprovanteTransferencia, Conta, Limites, Titular } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
 import { Botao } from '../components/Botao'
@@ -10,8 +10,23 @@ import { CampoTexto } from '../components/CampoTexto'
 import { CartaoComprovante } from '../components/CartaoComprovante'
 import { SaldoDisponivel } from '../components/SaldoDisponivel'
 import { useDados } from '../hooks/useDados'
-import { CONTA_DE_DEMONSTRACAO, contaValida, formatarConta, novaChaveDeIdempotencia } from '../util/conta'
+import { CHAVE_DE_DEMONSTRACAO, novaChaveDeIdempotencia } from '../util/conta'
+import { identificarDestino, NOME_DO_TIPO, type Destino } from '../util/destino'
 import { formatarMoeda } from '../util/formato'
+
+const MAXIMO_DO_COMENTARIO = 140
+
+/** O que a pessoa preencheu. */
+interface Dados {
+  /** O texto do campo: número de conta ou chave Pix. */
+  destino: string
+  /** Só quando o número serve como CPF e como celular: o que a pessoa disse que é. */
+  tipoEscolhido?: Destino['tipo']
+  centavos: number
+  comentario: string
+}
+
+const VAZIO: Dados = { destino: '', centavos: 0, comentario: '' }
 
 /**
  * Em que passo do fluxo estamos. Cada passo carrega só o que precisa:
@@ -19,7 +34,7 @@ import { formatarMoeda } from '../util/formato'
  */
 type Passo =
   | { passo: 'formulario' }
-  | { passo: 'confirmacao'; destinatario: Titular; chave: string }
+  | { passo: 'confirmacao'; destino: Destino; destinatario: Titular; chave: string }
   | { passo: 'comprovante'; comprovante: ComprovanteTransferencia }
 
 export function Transferir() {
@@ -28,26 +43,56 @@ export function Transferir() {
 
   // O formulário mora aqui (e não dentro do passo 1) para sobreviver ao "Voltar"
   // da confirmação: a pessoa volta e encontra o que digitou.
-  const [conta, setConta] = useState('')
-  const [centavos, setCentavos] = useState(0)
+  const [dados, setDados] = useState(VAZIO)
 
   const buscarConta = useCallback(
     (sinal: AbortSignal) => requisitarAutenticado<Conta>('/conta', { signal: sinal }),
     [requisitarAutenticado],
   )
+  const buscarLimites = useCallback(
+    (sinal: AbortSignal) => requisitarAutenticado<Limites>('/limites', { signal: sinal }),
+    [requisitarAutenticado],
+  )
   const saldo = useDados(buscarConta)
+  const limites = useDados(buscarLimites)
 
   function recomecar() {
-    setConta('')
-    setCentavos(0)
+    setDados(VAZIO)
     setPasso({ passo: 'formulario' })
     saldo.recarregar()
+    limites.recarregar()
+  }
+
+  function buscarDestinatario({ tipo, valor }: Destino): Promise<Titular> {
+    if (tipo === 'CONTA') return requisitarAutenticado<Titular>(`/contas/${encodeURIComponent(valor)}`)
+    // A chave vai no corpo, e não na URL: ela pode ser um CPF ou um e-mail.
+    return requisitarAutenticado<Titular>('/pix/consultas', { method: 'POST', corpo: { tipo, chave: valor } })
+  }
+
+  function enviar({ destino, destinatario, chave }: Extract<Passo, { passo: 'confirmacao' }>) {
+    const comum = { valor: dados.centavos / 100, comentario: dados.comentario }
+    const [rota, corpo] =
+      destino.tipo === 'CONTA'
+        ? ['/transferencias', { ...comum, contaDestino: destinatario.conta }]
+        : // Junto com a chave vai a conta que a pessoa acabou de conferir. Se a chave tiver
+          // mudado de dono nesse meio-tempo, a API recusa em vez de pagar outra pessoa.
+          ['/pix/transferencias', { ...comum, tipo: destino.tipo, chave: destino.valor, contaConfirmada: destinatario.conta }]
+    return requisitarAutenticado<ComprovanteTransferencia>(rota, {
+      method: 'POST',
+      corpo,
+      headers: { 'Idempotency-Key': chave },
+    })
   }
 
   if (passo.passo === 'comprovante') {
+    const { comprovante } = passo
     return (
       <div className="space-y-4">
-        <CartaoComprovante comprovante={passo.comprovante} titulo="Transferência feita" sucesso />
+        <CartaoComprovante
+          comprovante={comprovante}
+          titulo={comprovante.viaPix ? 'Pix enviado' : 'Transferência feita'}
+          sucesso
+        />
         <div className="grid grid-cols-2 gap-3">
           <Botao variante="secundario" onClick={recomecar}>
             Nova transferência
@@ -67,34 +112,28 @@ export function Transferir() {
     return (
       <Confirmacao
         destinatario={passo.destinatario}
-        valor={centavos / 100}
+        viaPix={passo.destino.tipo !== 'CONTA'}
+        valor={dados.centavos / 100}
+        comentario={dados.comentario.trim()}
         aoVoltar={() => setPasso({ passo: 'formulario' })}
-        aoConfirmar={async () => {
-          const comprovante = await requisitarAutenticado<ComprovanteTransferencia>('/transferencias', {
-            method: 'POST',
-            corpo: { contaDestino: passo.destinatario.conta, valor: centavos / 100 },
-            headers: { 'Idempotency-Key': passo.chave },
-          })
-          setPasso({ passo: 'comprovante', comprovante })
-        }}
+        aoConfirmar={async () => setPasso({ passo: 'comprovante', comprovante: await enviar(passo) })}
       />
     )
   }
 
   return (
     <Formulario
-      conta={conta}
-      centavos={centavos}
+      dados={dados}
       saldo={saldo.dados}
       carregandoSaldo={saldo.carregando}
-      aoMudarConta={setConta}
-      aoMudarValor={setCentavos}
-      aoBuscarDestinatario={(numero, sinal) =>
-        requisitarAutenticado<Titular>(`/contas/${encodeURIComponent(numero)}`, { signal: sinal })
-      }
+      limites={limites.dados}
+      aoMudar={(mudancas) => setDados((atual) => ({ ...atual, ...mudancas }))}
+      aoBuscarDestinatario={buscarDestinatario}
       // Uma chave nova a cada ida para a confirmação: reenviar a MESMA confirmação
       // repete a chave (sem cobrar duas vezes); uma transferência nova tem outra.
-      aoContinuar={(destinatario) => setPasso({ passo: 'confirmacao', destinatario, chave: novaChaveDeIdempotencia() })}
+      aoContinuar={(destino, destinatario) =>
+        setPasso({ passo: 'confirmacao', destino, destinatario, chave: novaChaveDeIdempotencia() })
+      }
     />
   )
 }
@@ -102,39 +141,63 @@ export function Transferir() {
 // --- Passo 1: formulário ---
 
 interface FormularioProps {
-  conta: string
-  centavos: number
+  dados: Dados
   saldo?: Conta
   carregandoSaldo: boolean
-  aoMudarConta: (conta: string) => void
-  aoMudarValor: (centavos: number) => void
-  aoBuscarDestinatario: (numero: string, sinal?: AbortSignal) => Promise<Titular>
-  aoContinuar: (destinatario: Titular) => void
+  limites?: Limites
+  aoMudar: (mudancas: Partial<Dados>) => void
+  aoBuscarDestinatario: (destino: Destino) => Promise<Titular>
+  aoContinuar: (destino: Destino, destinatario: Titular) => void
 }
 
-function Formulario(props: FormularioProps) {
-  const { conta, centavos, saldo } = props
-  const [erros, setErros] = useState<{ conta?: string; valor?: string }>({})
+/** "Hoje você ainda pode transferir R$ 18.500,00." */
+function restante({ periodo, disponivel }: Limites): string {
+  return periodo === 'DIA'
+    ? `Hoje você ainda pode transferir ${formatarMoeda(disponivel)}.`
+    : `Até as 6h você ainda pode transferir ${formatarMoeda(disponivel)}.`
+}
+
+function Formulario({ dados, saldo, limites, aoMudar, ...props }: FormularioProps) {
+  const { centavos, comentario } = dados
+  const [erros, setErros] = useState<{ destino?: string; valor?: string; comentario?: string }>({})
   const [erro, setErro] = useState<string | null>(null)
   const [buscando, setBuscando] = useState(false)
 
-  async function aoEnviar(evento: SubmitEvent<HTMLFormElement>) {
-    evento.preventDefault()
+  const possiveis = identificarDestino(dados.destino)
+  const emDuvida = possiveis.length > 1
+  const destino = emDuvida ? possiveis.find((p) => p.tipo === dados.tipoEscolhido) : possiveis[0]
+
+  function mudarDestino(texto: string) {
+    aoMudar({ destino: texto, tipoEscolhido: undefined })
+    setErros((atual) => ({ ...atual, destino: undefined }))
+  }
+
+  function validar(): typeof erros {
     const encontrados: typeof erros = {}
-    if (!conta) encontrados.conta = 'Informe a conta de quem vai receber.'
-    else if (!contaValida(conta)) encontrados.conta = 'Número de conta inválido. Confira os 7 dígitos.'
+    if (!dados.destino.trim()) encontrados.destino = 'Informe a conta ou a chave Pix de quem vai receber.'
+    else if (emDuvida && !destino) encontrados.destino = 'Escolha abaixo se este número é um celular ou um CPF.'
+    else if (!destino) encontrados.destino = 'Não reconhecemos essa conta ou chave. Confira se digitou tudo.'
+
     if (centavos <= 0) encontrados.valor = 'Informe um valor maior que zero.'
     else if (saldo && centavos > Math.round(saldo.saldo * 100)) encontrados.valor = 'Saldo insuficiente.'
+    else if (limites && centavos > Math.round(limites.disponivel * 100))
+      encontrados.valor = `Acima do seu limite. ${restante(limites)}`
+    return encontrados
+  }
+
+  async function aoEnviar(evento: SubmitEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const encontrados = validar()
     setErros(encontrados)
     setErro(null)
-    if (Object.keys(encontrados).length > 0) return
+    if (!destino || Object.keys(encontrados).length > 0) return
 
     setBuscando(true)
     try {
-      props.aoContinuar(await props.aoBuscarDestinatario(conta))
+      props.aoContinuar(destino, await props.aoBuscarDestinatario(destino))
     } catch (e) {
-      // 404 (não existe) e 422 (sua própria conta, conta que não recebe) são sobre o campo conta.
-      if (e instanceof ErroDaApi && (e.status === 404 || e.status === 422)) setErros({ conta: e.message })
+      // 400, 404 e 422 (não existe, é sua, não pode receber) são sobre o campo do destino.
+      if (e instanceof ErroDaApi && [400, 404, 422].includes(e.status)) setErros({ destino: e.message })
       else setErro(e instanceof ErroDaApi ? e.message : 'Algo deu errado. Tente de novo.')
       setBuscando(false)
     }
@@ -152,7 +215,7 @@ function Formulario(props: FormularioProps) {
               type="button"
               onClick={() => {
                 // Math.round: multiplicar decimais pode dar 114.99999999999999 em vez de 115.
-                props.aoMudarValor(Math.round(saldo.saldo * 100))
+                aoMudar({ centavos: Math.round(saldo.saldo * 100) })
                 setErros((atual) => ({ ...atual, valor: undefined }))
               }}
               className="font-semibold text-azul hover:underline"
@@ -166,29 +229,47 @@ function Formulario(props: FormularioProps) {
 
       <div>
         <CampoTexto
-          rotulo="Conta de destino"
-          name="conta"
-          inputMode="numeric"
+          rotulo="Conta ou chave Pix"
+          name="destino"
           autoComplete="off"
-          placeholder="000000-0"
+          autoCapitalize="none"
+          spellCheck={false}
           autoFocus
-          value={conta}
-          onChange={(e) => {
-            props.aoMudarConta(formatarConta(e.target.value))
-            setErros((atual) => ({ ...atual, conta: undefined }))
-          }}
-          erro={erros.conta}
-          dica="Agência 0001, Vintém Bank."
+          value={dados.destino}
+          onChange={(e) => mudarDestino(e.target.value)}
+          erro={erros.destino}
+          dica={destino ? `Reconhecemos: ${NOME_DO_TIPO[destino.tipo]}.` : 'CPF, e-mail, celular, chave aleatória ou número da conta.'}
         />
-        {conta !== CONTA_DE_DEMONSTRACAO && (
+
+        {emDuvida && (
+          <fieldset className="mt-3 rounded-lg border border-borda bg-white px-4 py-3">
+            <legend className="px-1 text-sm font-medium">Este número pode ser os dois. Qual é?</legend>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              {possiveis.map(({ tipo }) => (
+                <label key={tipo} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="tipo"
+                    className="size-4 accent-azul"
+                    checked={dados.tipoEscolhido === tipo}
+                    onChange={() => {
+                      aoMudar({ tipoEscolhido: tipo })
+                      setErros((atual) => ({ ...atual, destino: undefined }))
+                    }}
+                  />
+                  {NOME_DO_TIPO[tipo]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {dados.destino !== CHAVE_DE_DEMONSTRACAO && (
           <p className="mt-1 text-sm text-tinta-suave">
             Não tem para quem enviar?{' '}
             <button
               type="button"
-              onClick={() => {
-                props.aoMudarConta(CONTA_DE_DEMONSTRACAO)
-                setErros((atual) => ({ ...atual, conta: undefined }))
-              }}
+              onClick={() => mudarDestino(CHAVE_DE_DEMONSTRACAO)}
               className="font-semibold text-azul hover:underline"
             >
               Usar a conta de demonstração
@@ -196,19 +277,30 @@ function Formulario(props: FormularioProps) {
           </p>
         )}
       </div>
+
       <CampoDinheiro
         rotulo="Valor"
         centavos={centavos}
         aoMudar={(novo) => {
-          props.aoMudarValor(novo)
+          aoMudar({ centavos: novo })
           setErros((atual) => ({ ...atual, valor: undefined }))
         }}
         erro={erros.valor}
-        dica="Entre 20h e 6h, a soma das transferências da noite pode chegar a R$ 10.000,00."
+        dica={limites && restante(limites)}
+      />
+
+      <CampoTexto
+        rotulo="Comentário (opcional)"
+        name="comentario"
+        autoComplete="off"
+        maxLength={MAXIMO_DO_COMENTARIO}
+        value={comentario}
+        onChange={(e) => aoMudar({ comentario: e.target.value })}
+        dica={`Quem recebe também vê. ${comentario.length}/${MAXIMO_DO_COMENTARIO}`}
       />
 
       <Botao type="submit" carregando={buscando} className="mt-1 w-full">
-        {buscando ? 'Buscando conta…' : 'Continuar'}
+        {buscando ? 'Buscando…' : 'Continuar'}
       </Botao>
     </form>
   )
@@ -218,12 +310,14 @@ function Formulario(props: FormularioProps) {
 
 interface ConfirmacaoProps {
   destinatario: Titular
+  viaPix: boolean
   valor: number
+  comentario: string
   aoVoltar: () => void
   aoConfirmar: () => Promise<void>
 }
 
-function Confirmacao({ destinatario, valor, aoVoltar, aoConfirmar }: ConfirmacaoProps) {
+function Confirmacao({ destinatario, viaPix, valor, comentario, aoVoltar, aoConfirmar }: ConfirmacaoProps) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   // useState só muda na próxima renderização; dois cliques no mesmo instante
@@ -248,7 +342,7 @@ function Confirmacao({ destinatario, valor, aoVoltar, aoConfirmar }: Confirmacao
     <div className="space-y-5">
       <div className="rounded-xl border border-borda bg-white">
         <div className="border-b border-borda px-6 pt-6 pb-5 text-center">
-          <p className="text-sm text-tinta-suave">Você vai transferir</p>
+          <p className="text-sm text-tinta-suave">{viaPix ? 'Você vai enviar um Pix de' : 'Você vai transferir'}</p>
           <p className="mt-1 font-titulo text-4xl font-semibold tracking-[-0.015em]">{formatarMoeda(valor)}</p>
         </div>
         <dl className="divide-y divide-borda px-6 py-2 text-sm">
@@ -256,10 +350,14 @@ function Confirmacao({ destinatario, valor, aoVoltar, aoConfirmar }: Confirmacao
           <Linha rotulo="CPF" valor={destinatario.cpfMascarado} />
           <Linha rotulo="Instituição" valor={destinatario.instituicao} />
           <Linha rotulo="Agência e conta" valor={`${destinatario.agencia} · ${destinatario.conta}`} />
+          {comentario && <Linha rotulo="Comentário" valor={comentario} />}
         </dl>
       </div>
 
-      <p className="text-sm text-tinta-suave">Confira o nome antes de confirmar. Transferências não podem ser desfeitas.</p>
+      <p className="text-sm text-tinta-suave">
+        Confira o nome antes de confirmar. Depois de enviado, não dá para desfazer
+        {comentario && ' nem mudar o comentário'}.
+      </p>
       {erro && <Alerta>{erro}</Alerta>}
 
       <div className="grid grid-cols-2 gap-3">
@@ -277,8 +375,8 @@ function Confirmacao({ destinatario, valor, aoVoltar, aoConfirmar }: Confirmacao
 function Linha({ rotulo, valor, destaque = false }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
     <div className="flex justify-between gap-4 py-3">
-      <dt className="text-tinta-suave">{rotulo}</dt>
-      <dd className={`text-right tabular-nums ${destaque ? 'font-semibold' : 'font-medium'}`}>{valor}</dd>
+      <dt className="shrink-0 text-tinta-suave">{rotulo}</dt>
+      <dd className={`min-w-0 text-right break-words tabular-nums ${destaque ? 'font-semibold' : 'font-medium'}`}>{valor}</dd>
     </div>
   )
 }

@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 301 automated tests.
+**Status:** live, with 302 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -66,9 +66,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 
 ### Next versions
 
-- [x] Simulated Pix (Brazil's instant payment system), with keys *(API ready, screens in progress)*
-- [x] Optional message on transfers and Pix, seen by both sides *(API ready, screens in progress)*
-- [x] Adjustable daily transfer limit *(API ready, screens in progress)*
+- [x] Simulated Pix (Brazil's instant payment system), with keys
+- [x] Optional message on transfers and Pix, seen by both sides
+- [x] Adjustable daily transfer limit
 - [ ] Spending chart
 - [ ] Admin panel, with refunds
 
@@ -111,6 +111,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Pix goes to the account the person saw:** the transfer carries the account shown on the confirmation screen. If the key changed owners in between, it returns 409 instead of paying a stranger.
 - **Transfer messages are cleaned before saving:** up to 140 characters on a single line, without invisible control characters. Some of them reverse text direction on screen, so the recipient would read something other than what was sent.
 - **Recipient search can't be used to harvest names:** 20 searches without a result block the next ones for up to an hour. Keys are sent in the request body, never in the URL, where a CPF would end up in logs and browser history.
+- **One field for account or Pix key:** the screen recognizes what was typed. A CPF and a mobile number both have 11 digits, and some numbers are valid as both; then it asks, instead of guessing.
 - **Recipient confirmation:** before transferring, `GET /contas/{numero}` shows the recipient's name, masked CPF, institution, branch and account, like Brazil's Pix confirmation screen. Accounts that can't receive money don't have their data exposed.
 - **Receipts without balances:** a transfer receipt shows both parties but nobody's balance, because receipts are made to be shared.
 - **Someone else's transaction returns 404, not 403:** so nobody can find out which ids exist.
@@ -361,7 +362,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 301 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 302 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -381,7 +382,9 @@ There are 301 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Production setup: containers, enforced HTTPS, security headers and CI
 - [x] Published on Azure
 - [x] Pix and daily limit: API
-- [ ] Front end: Pix and daily limit
+- [x] Front end: Pix, messages and daily limit
+- [ ] Spending chart
+- [ ] Admin panel and refunds
 
 ## Author
 

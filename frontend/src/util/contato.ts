@@ -11,9 +11,9 @@ export function formatarTelefone(texto: string): string {
   return numero.length > corte ? `${ddd}${numero.slice(0, corte)}-${numero.slice(corte)}` : ddd + numero
 }
 
-/** Mesma regra do TelefoneRequest: DDD sem zero + celular (começa em 9) ou fixo (começa de 2 a 5). */
+/** Mesma regra do TelefoneRequest: um DDD que existe + celular (começa em 9) ou fixo (começa de 2 a 5). */
 export function telefoneValido(texto: string): boolean {
-  return /^[1-9]{2}(9\d{8}|[2-5]\d{7})$/.test(somenteDigitos(texto))
+  return /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])(9\d{8}|[2-5]\d{7})$/.test(somenteDigitos(texto))
 }
 
 /** "30535901" -> "30535-901", aplicado enquanto a pessoa digita. */

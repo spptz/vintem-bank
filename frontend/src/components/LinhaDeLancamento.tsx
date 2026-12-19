@@ -47,6 +47,9 @@ export function LinhaDeLancamento({ item, detalhe, oculto, mostrarSaldo = false 
             )}
           </span>
           <span className="block text-sm text-tinta-suave">{detalhe}</span>
+          {item.comentario && (
+            <span className="mt-0.5 block truncate text-sm text-tinta-suave italic">“{item.comentario}”</span>
+          )}
         </span>
         <span className="shrink-0 text-right">
           <span className={`block font-semibold tabular-nums ${entrada ? 'text-verde' : 'text-tinta'}`}>

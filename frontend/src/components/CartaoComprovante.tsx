@@ -16,6 +16,7 @@ interface CartaoComprovanteProps {
 
 export function CartaoComprovante({ comprovante, titulo, sucesso = false }: CartaoComprovanteProps) {
   const deposito = comprovante.tipo === 'DEPOSITO'
+  const pix = comprovante.tipo === 'TRANSFERENCIA' && comprovante.viaPix
 
   return (
     <article className="overflow-hidden rounded-xl border border-borda bg-white">
@@ -33,9 +34,12 @@ export function CartaoComprovante({ comprovante, titulo, sucesso = false }: Cart
             <IconeTransferir className="size-6" />
           )}
         </span>
-        <h2 className="mt-3 text-lg font-semibold">{titulo ?? (deposito ? 'Depósito' : 'Transferência')}</h2>
+        <h2 className="mt-3 text-lg font-semibold">{titulo ?? (deposito ? 'Depósito' : pix ? 'Pix' : 'Transferência')}</h2>
         <p className="mt-2 font-titulo text-4xl font-semibold tracking-[-0.015em]">{formatarMoeda(comprovante.valor)}</p>
         <p className="mt-2 text-sm text-tinta-suave">{formatarDataHoraCompleta(comprovante.dataHora)}</p>
+        {comprovante.tipo === 'TRANSFERENCIA' && comprovante.comentario && (
+          <p className="mt-4 rounded-lg bg-fundo px-4 py-3 text-sm break-words italic">“{comprovante.comentario}”</p>
+        )}
       </header>
 
       <div className="space-y-6 px-6 py-6">
@@ -57,7 +61,7 @@ export function CartaoComprovante({ comprovante, titulo, sucesso = false }: Cart
 
         <Secao titulo="Transação">
           <Dado rotulo="Identificador" valor={String(comprovante.transacaoId)} />
-          <Dado rotulo="Tipo" valor={deposito ? 'Depósito (simulado)' : 'Transferência entre contas'} />
+          <Dado rotulo="Tipo" valor={deposito ? 'Depósito (simulado)' : pix ? 'Pix (simulado)' : 'Transferência entre contas'} />
         </Secao>
       </div>
     </article>

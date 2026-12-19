@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
-import { IconeArquivo, IconeCadeado, IconePessoa, IconeSair, IconeSeta } from '../../components/Icones'
+import { IconeArquivo, IconeCadeado, IconeChave, IconePessoa, IconeSair, IconeSeta } from '../../components/Icones'
 import { EditorDeFoto } from './EditorDeFoto'
 
 /** /perfil — quem é a pessoa, a conta dela e o menu das telas de cadastro e segurança. */
@@ -33,6 +33,12 @@ export function Perfil() {
           icone={<IconePessoa />}
           titulo="Dados pessoais"
           descricao="Nome, e-mail, telefone e endereço"
+        />
+        <Opcao
+          para="/perfil/pix"
+          icone={<IconeChave />}
+          titulo="Pix e limites"
+          descricao="Suas chaves e quanto você pode transferir"
         />
         <Opcao
           para="/perfil/seguranca"

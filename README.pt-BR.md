@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** no ar, com 301 testes automatizados.
+**Status:** no ar, com 302 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -64,9 +64,9 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 ### Próximas versões
 
-- [x] Pix simulado, com chaves *(API pronta, telas em andamento)*
-- [x] Comentário opcional em transferências e Pix, visto pelos dois lados *(API pronta, telas em andamento)*
-- [x] Limite diário de transferência, ajustável *(API pronta, telas em andamento)*
+- [x] Pix simulado, com chaves
+- [x] Comentário opcional em transferências e Pix, visto pelos dois lados
+- [x] Limite diário de transferência, ajustável
 - [ ] Gráfico de gastos
 - [ ] Painel de administração, com estorno
 
@@ -109,6 +109,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **O Pix vai para a conta que a pessoa viu:** a transferência leva a conta mostrada na confirmação. Se a chave mudou de dono nesse meio-tempo, a resposta é 409, em vez de pagar um estranho.
 - **O comentário é limpo antes de ser salvo:** até 140 caracteres, numa linha só, sem caracteres invisíveis de controle. Alguns deles invertem a direção do texto na tela, e quem recebe leria algo diferente do que foi enviado.
 - **A busca de destinatário não serve para colher nomes:** 20 buscas sem resultado bloqueiam as próximas por até uma hora. A chave vai no corpo da requisição, nunca na URL, onde um CPF ficaria em logs e no histórico do navegador.
+- **Um campo só para conta ou chave Pix:** a tela reconhece o que foi digitado. Um CPF e um celular têm 11 dígitos, e alguns números valem como os dois; nesse caso ela pergunta, em vez de adivinhar.
 - **Confirmação do destinatário:** antes de transferir, `GET /contas/{numero}` mostra nome, CPF mascarado, instituição, agência e conta, como a tela do Pix. Contas que não podem receber não têm os dados expostos.
 - **Comprovante sem saldo:** o comprovante de transferência mostra as duas partes, mas não o saldo de ninguém, porque é feito para ser compartilhado.
 - **Transação de outra pessoa dá 404, não 403:** assim ninguém descobre quais ids existem.
@@ -359,7 +360,7 @@ cd backend
 ./mvnw test
 ```
 
-São 301 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 302 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -379,7 +380,9 @@ São 301 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Preparação para produção: containers, HTTPS obrigatório, cabeçalhos de segurança e CI
 - [x] Publicado na Azure
 - [x] Pix e limite diário: API
-- [ ] Front-end: Pix e limite diário
+- [x] Front-end: Pix, comentário e limite diário
+- [ ] Gráfico de gastos
+- [ ] Painel de administração e estorno
 
 ## Autor
 

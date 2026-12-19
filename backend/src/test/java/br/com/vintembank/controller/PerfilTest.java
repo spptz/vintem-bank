@@ -180,7 +180,7 @@ class PerfilTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "", "99999-0000", "(01) 99999-0000", "(31) 89999-0000", "(31) 9999-000", "telefone" })
+	@ValueSource(strings = { "", "99999-0000", "(01) 99999-0000", "(52) 99999-0000", "(31) 89999-0000", "(31) 9999-000", "telefone" })
 	void telefoneInvalidoDa400(String telefone) throws Exception {
 		salvarTelefone(maria, telefone)
 				.andExpect(status().isBadRequest())
