@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -22,6 +23,7 @@ import br.com.vintembank.entity.RefreshToken;
 import br.com.vintembank.exception.SessaoInvalidaException;
 import br.com.vintembank.exception.RenovacaoConcorrenteException;
 import br.com.vintembank.repository.RefreshTokenRepository;
+import br.com.vintembank.repository.UsuarioRepository;
 
 /**
  * Sessões com refresh token e rotação.
@@ -38,11 +40,14 @@ public class SessaoService {
 	private static final SecureRandom ALEATORIO = new SecureRandom();
 
 	private final RefreshTokenRepository tokens;
+	private final UsuarioRepository usuarios;
 	private final SessaoProperties regras;
 	private final Clock relogio;
 
-	public SessaoService(RefreshTokenRepository tokens, SessaoProperties regras, Clock relogio) {
+	public SessaoService(RefreshTokenRepository tokens, UsuarioRepository usuarios, SessaoProperties regras,
+			Clock relogio) {
 		this.tokens = tokens;
+		this.usuarios = usuarios;
 		this.regras = regras;
 		this.relogio = relogio;
 	}
@@ -70,13 +75,19 @@ public class SessaoService {
 	/**
 	 * Troca um refresh token válido por um novo (rotação).
 	 *
+	 * Trava o usuário antes do token, a mesma ordem de quem troca a senha ou sai de todos os dispositivos.
+	 * Na ordem contrária, as duas operações poderiam ficar uma esperando a outra (deadlock): gravar o token
+	 * novo também precisa da linha do usuário, por causa da chave estrangeira.
+	 *
 	 * noRollbackFor: quando detectamos reuso, revogamos a sessão e depois lançamos a exceção.
 	 * Sem isto, a exceção desfaria a revogação.
 	 */
 	@Transactional(noRollbackFor = SessaoInvalidaException.class)
 	public Renovacao renovar(String tokenRecebido) {
 		Instant agora = agora();
-		RefreshToken atual = tokens.travarPorHash(hash(tokenRecebido)).orElseThrow(SessaoInvalidaException::new);
+		String hash = hash(tokenRecebido);
+		tokens.usuarioIdPorHash(hash).flatMap(usuarios::travarPorId).orElseThrow(SessaoInvalidaException::new);
+		RefreshToken atual = tokens.travarPorHash(hash).orElseThrow(SessaoInvalidaException::new);
 
 		if (atual.foiRevogado()) {
 			throw new SessaoInvalidaException();
@@ -103,6 +114,26 @@ public class SessaoService {
 	public void encerrar(String tokenRecebido) {
 		tokens.findByHashToken(hash(tokenRecebido))
 				.ifPresent(token -> tokens.revogarFamilia(token.getFamilia(), agora()));
+	}
+
+	/**
+	 * Encerra as sessões do usuário, menos a do token recebido.
+	 * Se o token faltar ou for de outra pessoa, não há o que poupar: todas são encerradas.
+	 * Quem chama precisa ter travado o usuário.
+	 */
+	@Transactional
+	public void encerrarOutras(Long usuarioId, String tokenAtual) {
+		Optional<RefreshToken> atual = tokenAtual == null
+				? Optional.empty()
+				: tokens.findByHashToken(hash(tokenAtual)).filter(token -> token.getUsuarioId().equals(usuarioId));
+		atual.ifPresentOrElse(
+				token -> tokens.revogarOutrasFamilias(usuarioId, token.getFamilia(), agora()),
+				() -> encerrarTodas(usuarioId));
+	}
+
+	@Transactional
+	public void encerrarTodas(Long usuarioId) {
+		tokens.revogarTodas(usuarioId, agora());
 	}
 
 	private NovoRefreshToken emitir(Long usuarioId, String familia, Instant agora, Instant fimDaSessao) {

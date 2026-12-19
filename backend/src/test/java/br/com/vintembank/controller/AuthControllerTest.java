@@ -166,6 +166,14 @@ class AuthControllerTest {
 		login(CpfsDeTeste.formatar(cpf), SENHA).andExpect(status().isOk());
 	}
 
+	/** 60 "ç" e um número são 61 caracteres, mas 121 bytes: o BCrypt recusa acima de 72. */
+	@Test
+	void senhaComMuitosAcentosDa400ENaoErroInterno() throws Exception {
+		cadastrar("Maria", CpfsDeTeste.gerar(1399), "maria@exemplo.com", "ç".repeat(60) + "1")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos[0].campo").value("senha"));
+	}
+
 	@Test
 	void senhaErradaEUsuarioInexistenteDaoAMesmaResposta() throws Exception {
 		cadastrar("Maria", CpfsDeTeste.gerar(9), "maria@exemplo.com", SENHA).andExpect(status().isCreated());

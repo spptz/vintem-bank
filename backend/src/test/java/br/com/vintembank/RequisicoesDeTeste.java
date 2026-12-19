@@ -2,9 +2,11 @@ package br.com.vintembank;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -83,6 +85,44 @@ public final class RequisicoesDeTeste {
 			requisicao.cookie(new Cookie("vintem_refresh", refreshToken));
 		}
 		return mvc.perform(requisicao);
+	}
+
+	/**
+	 * Uma requisição autenticada qualquer, para as rotas de perfil e segurança.
+	 *
+	 * @param sessao       null para não enviar o token de acesso
+	 * @param refreshToken o cookie de sessão; null para não enviar
+	 * @param corpo        JSON; null para requisição sem corpo
+	 */
+	public static ResultActions chamar(MockMvc mvc, HttpMethod metodo, String rota, Sessao sessao,
+			String refreshToken, String corpo) throws Exception {
+		MockHttpServletRequestBuilder requisicao = request(metodo, rota);
+		if (sessao != null) {
+			requisicao.header(HttpHeaders.AUTHORIZATION, sessao.bearer());
+		}
+		if (refreshToken != null) {
+			requisicao.cookie(new Cookie("vintem_refresh", refreshToken));
+		}
+		if (corpo != null) {
+			requisicao.contentType(MediaType.APPLICATION_JSON).content(corpo);
+		}
+		return mvc.perform(requisicao);
+	}
+
+	public static ResultActions alterarSenha(MockMvc mvc, Sessao sessao, String refreshToken, String atual,
+			String nova) throws Exception {
+		return chamar(mvc, HttpMethod.POST, "/auth/senha", sessao, refreshToken, """
+				{ "senhaAtual": "%s", "novaSenha": "%s" }""".formatted(atual, nova));
+	}
+
+	public static ResultActions encerrarOutrasSessoes(MockMvc mvc, Sessao sessao, String refreshToken)
+			throws Exception {
+		return chamar(mvc, HttpMethod.POST, "/auth/sessoes/encerrar-outras", sessao, refreshToken, null);
+	}
+
+	public static ResultActions encerrarConta(MockMvc mvc, Sessao sessao, String senha) throws Exception {
+		return chamar(mvc, HttpMethod.POST, "/auth/encerrar-conta", sessao, null, """
+				{ "senha": "%s" }""".formatted(senha));
 	}
 
 	public static ResultActions consultarConta(MockMvc mvc, Sessao sessao) throws Exception {

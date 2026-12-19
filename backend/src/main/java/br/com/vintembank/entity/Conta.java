@@ -129,6 +129,26 @@ public class Conta {
 		}
 	}
 
+	/**
+	 * Encerra a conta a pedido do dono. Com saldo, não pode: o dinheiro ficaria preso.
+	 * Bloqueada também não: o bloqueio existe para alguém analisar a conta, e encerrar seria escapar dele.
+	 */
+	public void encerrar() {
+		switch (status) {
+		case ATIVA -> {
+			// tudo certo
+		}
+		case BLOQUEADA -> throw new RegraDeNegocioException(
+				"Sua conta está bloqueada e não pode ser encerrada no momento.");
+		case ENCERRADA -> throw new RegraDeNegocioException("Esta conta já foi encerrada.");
+		}
+		if (saldo.signum() != 0) {
+			throw new RegraDeNegocioException("Para encerrar a conta, o saldo precisa estar zerado. Seu saldo é "
+					+ Dinheiro.formatar(saldo) + ".");
+		}
+		status = StatusConta.ENCERRADA;
+	}
+
 	public boolean estaEncerrada() {
 		return status == StatusConta.ENCERRADA;
 	}

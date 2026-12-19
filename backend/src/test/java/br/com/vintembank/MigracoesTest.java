@@ -75,6 +75,19 @@ class MigracoesTest {
 				.isInstanceOf(DataAccessException.class);
 	}
 
+	@Test
+	void recusaTelefoneECepForaDoFormato() {
+		criarConta("00000000001", "0001");
+		long usuarioId = jdbc.queryForObject("SELECT id FROM usuario WHERE cpf = '00000000001'", Long.class);
+
+		assertThatThrownBy(() -> jdbc.update("UPDATE usuario SET telefone = '(31) 9999' WHERE id = ?", usuarioId))
+				.isInstanceOf(DataAccessException.class);
+		assertThatThrownBy(() -> jdbc.update("""
+				INSERT INTO endereco (usuario_id, cep, logradouro, numero, bairro, cidade, uf)
+				VALUES (?, '30535-90', 'Rua A', '1', 'Centro', 'Belo Horizonte', 'MG')""", usuarioId))
+				.isInstanceOf(DataAccessException.class);
+	}
+
 	private long criarConta(String cpf, String numero) {
 		jdbc.update("""
 				INSERT INTO usuario (nome, cpf, email, senha_hash, criado_em)

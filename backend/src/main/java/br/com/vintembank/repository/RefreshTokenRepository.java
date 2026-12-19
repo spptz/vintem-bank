@@ -16,6 +16,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
 	Optional<RefreshToken> findByHashToken(String hashToken);
 
+	/** Só o dono do token, sem travar: a renovação precisa travar o usuário antes do token. */
+	@Query("select r.usuarioId from RefreshToken r where r.hashToken = :hash")
+	Optional<Long> usuarioIdPorHash(@Param("hash") String hash);
+
 	/**
 	 * Busca e trava o token (SELECT ... FOR UPDATE). Duas renovações com o mesmo token
 	 * (duas abas, por exemplo) passam uma de cada vez: a segunda já vê o token como usado.
@@ -34,5 +38,18 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("update RefreshToken r set r.revogadoEm = :agora where r.familia = :familia and r.revogadoEm is null")
 	int revogarFamilia(@Param("familia") String familia, @Param("agora") Instant agora);
+
+	/** Revoga todas as sessões do usuário, menos uma. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("""
+			update RefreshToken r set r.revogadoEm = :agora
+			where r.usuarioId = :usuarioId and r.familia <> :familia and r.revogadoEm is null""")
+	int revogarOutrasFamilias(@Param("usuarioId") Long usuarioId, @Param("familia") String familia,
+			@Param("agora") Instant agora);
+
+	/** Revoga todas as sessões do usuário. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("update RefreshToken r set r.revogadoEm = :agora where r.usuarioId = :usuarioId and r.revogadoEm is null")
+	int revogarTodas(@Param("usuarioId") Long usuarioId, @Param("agora") Instant agora);
 
 }

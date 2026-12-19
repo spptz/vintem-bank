@@ -1,7 +1,5 @@
 package br.com.vintembank.service;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -13,7 +11,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import br.com.vintembank.config.LoginProperties;
 import br.com.vintembank.dto.AuthResponse;
 import br.com.vintembank.dto.CadastroRequest;
 import br.com.vintembank.dto.ContaResponse;
@@ -45,19 +42,19 @@ public class AuthService {
 	private final AuthenticationManager authenticationManager;
 	private final TokenService tokenService;
 	private final GeradorNumeroConta geradorNumeroConta;
-	private final LoginProperties limiteDeLogin;
+	private final TentativasDeSenha tentativas;
 	private final SessaoService sessoes;
 
 	public AuthService(UsuarioRepository usuarios, ContaRepository contas, PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager, TokenService tokenService,
-			GeradorNumeroConta geradorNumeroConta, LoginProperties limiteDeLogin, SessaoService sessoes) {
+			GeradorNumeroConta geradorNumeroConta, TentativasDeSenha tentativas, SessaoService sessoes) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.tokenService = tokenService;
 		this.geradorNumeroConta = geradorNumeroConta;
-		this.limiteDeLogin = limiteDeLogin;
+		this.tentativas = tentativas;
 		this.sessoes = sessoes;
 	}
 
@@ -101,18 +98,14 @@ public class AuthService {
 	 */
 	@Transactional(noRollbackFor = { BadCredentialsException.class, LoginBloqueadoException.class })
 	public Autenticacao login(LoginRequest pedido) {
-		Instant agora = Instant.now();
 		Optional<Usuario> encontrado = usuarios.travarPorIdentificador(pedido.identificador());
-
-		if (encontrado.isPresent() && encontrado.get().loginBloqueado(agora)) {
-			throw new LoginBloqueadoException(Duration.between(agora, encontrado.get().getBloqueadoAte()));
-		}
+		encontrado.ifPresent(tentativas::garantirQuePodeTentar);
 
 		try {
 			authenticationManager.authenticate(
 					UsernamePasswordAuthenticationToken.unauthenticated(pedido.identificador(), pedido.senha()));
 		} catch (BadCredentialsException senhaErrada) {
-			encontrado.ifPresent(usuario -> registrarFalha(usuario, agora));
+			encontrado.ifPresent(tentativas::registrarFalha);
 			throw senhaErrada;
 		}
 
@@ -150,16 +143,6 @@ public class AuthService {
 	@Transactional
 	public void sair(String refreshToken) {
 		sessoes.encerrar(refreshToken);
-	}
-
-	private void registrarFalha(Usuario usuario, Instant agora) {
-		boolean bloqueou = usuario.registrarFalhaDeLogin(agora,
-				limiteDeLogin.tentativasMaximas(), limiteDeLogin.tempoDeBloqueio());
-		if (bloqueou) {
-			log.warn("Login do usuário {} bloqueado por {} após {} senhas erradas", usuario.getId(),
-					limiteDeLogin.tempoDeBloqueio(), limiteDeLogin.tentativasMaximas());
-			throw new LoginBloqueadoException(limiteDeLogin.tempoDeBloqueio());
-		}
 	}
 
 	private String gerarNumeroLivre() {

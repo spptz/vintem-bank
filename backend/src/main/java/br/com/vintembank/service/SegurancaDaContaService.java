@@ -1,0 +1,104 @@
+package br.com.vintembank.service;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.com.vintembank.entity.Conta;
+import br.com.vintembank.entity.Usuario;
+import br.com.vintembank.exception.LoginBloqueadoException;
+import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.exception.SenhaIncorretaException;
+import br.com.vintembank.repository.ContaRepository;
+import br.com.vintembank.repository.UsuarioRepository;
+
+/**
+ * Trocar a senha, sair dos outros dispositivos e encerrar a conta.
+ *
+ * As três travam primeiro a linha do usuário, como o login e a renovação da sessão também fazem.
+ * Com todos na mesma ordem (usuário → conta → tokens), ninguém fica esperando em círculo (deadlock),
+ * e nenhuma sessão nova nasce no meio da operação e escapa de ser encerrada.
+ *
+ * noRollbackFor: quando a senha está errada, o erro é devolvido, mas o contador de tentativas fica salvo.
+ */
+@Service
+public class SegurancaDaContaService {
+
+	private static final Logger log = LoggerFactory.getLogger(SegurancaDaContaService.class);
+
+	private final UsuarioRepository usuarios;
+	private final ContaRepository contas;
+	private final PasswordEncoder passwordEncoder;
+	private final TentativasDeSenha tentativas;
+	private final SessaoService sessoes;
+
+	public SegurancaDaContaService(UsuarioRepository usuarios, ContaRepository contas,
+			PasswordEncoder passwordEncoder, TentativasDeSenha tentativas, SessaoService sessoes) {
+		this.usuarios = usuarios;
+		this.contas = contas;
+		this.passwordEncoder = passwordEncoder;
+		this.tentativas = tentativas;
+		this.sessoes = sessoes;
+	}
+
+	/**
+	 * Troca a senha e encerra as sessões nos outros dispositivos: se alguém entrou com a senha antiga,
+	 * trocá-la só adianta se essa pessoa também sair.
+	 *
+	 * @param refreshTokenAtual o cookie deste dispositivo, que continua logado (pode ser null)
+	 */
+	@Transactional(noRollbackFor = { SenhaIncorretaException.class, LoginBloqueadoException.class })
+	public void alterarSenha(Long usuarioId, String senhaAtual, String novaSenha, String refreshTokenAtual) {
+		Usuario usuario = travar(usuarioId);
+		conferirSenha(usuario, senhaAtual, "senhaAtual");
+		if (passwordEncoder.matches(novaSenha, usuario.getSenhaHash())) {
+			throw new RegraDeNegocioException("A nova senha precisa ser diferente da atual.");
+		}
+
+		usuario.alterarSenha(passwordEncoder.encode(novaSenha));
+		sessoes.encerrarOutras(usuarioId, refreshTokenAtual);
+		log.info("Senha alterada: usuário {}", usuarioId);
+	}
+
+	@Transactional
+	public void encerrarOutrasSessoes(Long usuarioId, String refreshTokenAtual) {
+		travar(usuarioId);
+		sessoes.encerrarOutras(usuarioId, refreshTokenAtual);
+		log.info("Outras sessões encerradas: usuário {}", usuarioId);
+	}
+
+	/**
+	 * Encerra a conta, sem apagar nada: o histórico também pertence a quem recebeu ou enviou dinheiro.
+	 *
+	 * A conta é travada antes de olhar o saldo. Uma transferência chegando no mesmo instante acontece
+	 * antes (e o saldo deixa de ser zero) ou depois (e é recusada, porque a conta já está encerrada).
+	 */
+	@Transactional(noRollbackFor = { SenhaIncorretaException.class, LoginBloqueadoException.class })
+	public void encerrarConta(Long usuarioId, String senha) {
+		Usuario usuario = travar(usuarioId);
+		conferirSenha(usuario, senha, "senha");
+		Conta conta = contas.travarPorUsuarioId(usuarioId)
+				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
+
+		conta.encerrar();
+		sessoes.encerrarTodas(usuarioId);
+		log.info("Conta encerrada: usuário {}, conta {}", usuarioId, conta.getId());
+	}
+
+	private Usuario travar(Long usuarioId) {
+		return usuarios.travarPorId(usuarioId)
+				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " não existe."));
+	}
+
+	private void conferirSenha(Usuario usuario, String senha, String campo) {
+		tentativas.garantirQuePodeTentar(usuario);
+		if (!passwordEncoder.matches(senha, usuario.getSenhaHash())) {
+			tentativas.registrarFalha(usuario);
+			throw new SenhaIncorretaException(campo);
+		}
+		usuario.registrarLoginComSucesso();
+	}
+
+}

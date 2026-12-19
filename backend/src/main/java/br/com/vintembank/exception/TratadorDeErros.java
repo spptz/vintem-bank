@@ -105,6 +105,14 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 				.body(problema(HttpStatus.UNPROCESSABLE_CONTENT, "Operação não permitida", ex.getMessage()));
 	}
 
+	/** O erro vem também em "campos", para o front mostrá-lo ao lado do campo da senha. */
+	@ExceptionHandler(SenhaIncorretaException.class)
+	ResponseEntity<ProblemDetail> senhaIncorreta(SenhaIncorretaException ex) {
+		ProblemDetail problema = problema(HttpStatus.UNPROCESSABLE_CONTENT, "Senha incorreta", ex.getMessage());
+		problema.setProperty("campos", List.of(new CampoInvalido(ex.getCampo(), ex.getMessage())));
+		return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(problema);
+	}
+
 	// ---------- 401 e 403: autenticação e permissão ----------
 
 	/** Sessão terminada: além do 401, manda apagar o cookie, para o navegador não ficar com um token inútil. */

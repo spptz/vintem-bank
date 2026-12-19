@@ -20,6 +20,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
 	boolean existsByEmail(String email);
 
+	/** O e-mail é de outra pessoa? (Salvar de novo o próprio e-mail não é conflito.) */
+	boolean existsByEmailAndIdNot(String email, Long id);
+
 	boolean existsByCpf(String cpf);
 
 	// PESSIMISTIC_WRITE vira "SELECT ... FOR UPDATE": a linha fica travada até o fim da transação.
@@ -32,6 +35,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select u from Usuario u where u.cpf = :cpf")
 	Optional<Usuario> travarPorCpf(@Param("cpf") String cpf);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select u from Usuario u where u.id = :id")
+	Optional<Usuario> travarPorId(@Param("id") Long id);
 
 	/** Busca pelo que a pessoa digitou no login: e-mail (tem "@") ou CPF, com ou sem pontuação. */
 	default Optional<Usuario> buscarPorIdentificador(String identificador) {

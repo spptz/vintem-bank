@@ -6,7 +6,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end (152 testes automatizados) e front-end concluídos; deploy em andamento.
+**Status:** back-end concluído (215 testes automatizados); as telas de perfil estão entrando no front-end, e depois vem o deploy.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -39,6 +39,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Transferência entre contas, com confirmação do destinatário e limite noturno
 - [x] Extrato com filtro por período e paginação
 - [x] Reabrir o comprovante de qualquer transação a partir do extrato
+- [x] Perfil: alterar nome e e-mail, com telefone e endereço opcionais *(API pronta, telas em andamento)*
+- [x] Alterar senha, sair dos outros dispositivos, baixar os próprios dados e encerrar a conta *(API pronta, telas em andamento)*
 
 ### Próximas versões
 
@@ -71,6 +73,11 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Token não criptografado (sem JWE), por escolha:** como o token carrega só o id e trafega por HTTPS, criptografá-lo protegeria pouco. O risco real é o roubo do token inteiro, reduzido pela validade curta e pela escolha de onde o front guarda o token.
 - **Refresh token com rotação e detecção de roubo:** o token de acesso fica só na memória do front; o refresh token vai num cookie `HttpOnly`, `Secure` e `SameSite=Strict`, que o JavaScript não consegue ler. A cada renovação ele é trocado por um novo. Se um token já usado aparece de novo, alguém tem uma cópia: a sessão inteira é revogada. Duas abas renovando juntas não contam como roubo (há uma janela de 10 segundos, e o token é travado durante a renovação). No banco fica só o hash SHA-256 de cada token.
 - **Sessão de banco:** 10 minutos sem usar o app encerram a sessão; mesmo usando, o máximo é de 8 horas.
+- **Trocar a senha derruba os outros dispositivos:** se alguém entrou com a senha antiga, trocá-la só adianta se essa pessoa também sair. Os outros dispositivos não renovam mais a sessão; o token de acesso que já têm vale até vencer, em cerca de 10 minutos. É o preço de não consultar o banco a cada requisição.
+- **Ordem de travas também nas sessões (usuário → conta → token):** renovar a sessão, trocar a senha e "sair dos outros dispositivos" travam primeiro o usuário. Num teste com 8 aparelhos renovando enquanto o dono os derruba, nenhuma sessão escapa e nada trava. Sem essa ordem, o mesmo teste falha com deadlocks.
+- **Senha errada numa confirmação dá 422, não 401:** para o front, 401 significa "token vencido"; ele renovaria a sessão e repetiria o pedido sozinho, gastando duas tentativas. Esses erros contam no mesmo limite do login.
+- **Encerrar a conta mantém o histórico:** exige a senha e saldo zero, e não apaga nada, porque o extrato da outra pessoa depende desses lançamentos. A conta é travada antes de ler o saldo, então um depósito que chega no mesmo instante nunca se perde.
+- **Baixar os próprios dados (LGPD):** cadastro e histórico completo em JSON. O CPF sai mascarado até ali, porque a rota pede só o token de acesso.
 - **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
 - **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). Erros pelo e-mail e pelo CPF somam juntos, e a linha do usuário é travada durante o login, para que tentativas simultâneas não escapem do limite. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos; bancos reais combinam isso com limite por IP.
 - **Limite noturno:** das 20h às 6h (horário de Brasília), a soma das transferências enviadas na mesma noite é limitada a R$ 10.000,00. Somar, e não limitar cada transferência, é o que protege de fato.
@@ -100,6 +107,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 ```mermaid
 erDiagram
     USUARIO ||--|| CONTA : possui
+    USUARIO ||--o| ENDERECO : mora
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     TRANSACAO ||--|{ LANCAMENTO : gera
@@ -113,6 +121,17 @@ erDiagram
         datetime criado_em
         int falhas_login
         datetime bloqueado_ate
+        varchar telefone
+    }
+    ENDERECO {
+        bigint usuario_id PK, FK
+        char cep
+        varchar logradouro
+        varchar numero
+        varchar complemento
+        varchar bairro
+        varchar cidade
+        char uf
     }
     CONTA {
         bigint id PK
@@ -165,6 +184,13 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/auth/login` | Autentica por e-mail ou CPF e devolve o token; bloqueia após 5 erros |
 | `POST` | `/auth/refresh` | Renova o token de acesso usando o cookie de sessão (com rotação) |
 | `POST` | `/auth/logout` | Encerra a sessão no servidor e apaga o cookie |
+| `POST` | `/auth/senha` | Troca a senha e encerra as sessões nos outros dispositivos |
+| `POST` | `/auth/sessoes/encerrar-outras` | Sai de todos os dispositivos, menos do atual |
+| `POST` | `/auth/encerrar-conta` | Encerra a conta (pede a senha e exige saldo zero) |
+| `GET` `PATCH` | `/perfil` | Mostra os dados cadastrais; altera nome e/ou e-mail |
+| `PUT` `DELETE` | `/perfil/telefone` | Grava ou exclui o telefone |
+| `PUT` `DELETE` | `/perfil/endereco` | Grava ou exclui o endereço |
+| `GET` | `/perfil/meus-dados` | Baixa o cadastro e o histórico completo em JSON |
 | `GET` | `/conta` | Agência, número, saldo e status da conta |
 | `POST` | `/depositos` | Depósito simulado (exige `Idempotency-Key`) |
 | `GET` | `/contas/{numero}` | Mostra quem vai receber, antes de confirmar uma transferência |
@@ -234,7 +260,7 @@ cd backend
 ./mvnw test
 ```
 
-São 152 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 215 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -248,6 +274,8 @@ São 152 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Front-end: cadastro e login, com renovação silenciosa da sessão
 - [x] Front-end: tela inicial (saldo e últimos lançamentos)
 - [x] Front-end: extrato e transferência
+- [x] Perfil e segurança da conta: API
+- [ ] Front-end: perfil e segurança da conta
 - [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 
 ## Autor

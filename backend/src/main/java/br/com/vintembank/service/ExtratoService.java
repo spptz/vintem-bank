@@ -1,12 +1,14 @@
 package br.com.vintembank.service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +65,17 @@ public class ExtratoService {
 		List<Item> itens = linhas.getContent().stream().map(ExtratoService::paraItem).toList();
 		return new ExtratoResponse(itens, pagina, tamanho, linhas.getTotalElements(), linhas.getTotalPages(),
 				new Periodo(periodo.inicio(), periodo.fim()));
+	}
+
+	/**
+	 * Todos os lançamentos da conta, sem período nem paginação, para o usuário baixar os próprios dados.
+	 * Pageable.unpaged(): a mesma consulta do extrato, sem LIMIT e sem a contagem do total.
+	 */
+	@Transactional(readOnly = true)
+	public List<Item> historicoCompleto(Long contaId) {
+		Instant fimExclusivo = relogio.instant().plusSeconds(1);
+		return lancamentos.extrato(contaId, Instant.EPOCH, fimExclusivo, Pageable.unpaged())
+				.map(ExtratoService::paraItem).getContent();
 	}
 
 	/** Monta a descrição e escolhe quem é "a outra pessoa" de cada lançamento. */

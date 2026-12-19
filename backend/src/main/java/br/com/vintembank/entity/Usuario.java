@@ -43,6 +43,10 @@ public class Usuario {
 	@Column(name = "bloqueado_ate")
 	private Instant bloqueadoAte;
 
+	/** DDD e número, somente dígitos. Nulo quando não cadastrado. */
+	@Column(length = 11)
+	private String telefone;
+
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Usuario() {
 	}
@@ -75,6 +79,10 @@ public class Usuario {
 		return senhaHash;
 	}
 
+	public String getTelefone() {
+		return telefone;
+	}
+
 	public Instant getCriadoEm() {
 		return criadoEm;
 	}
@@ -85,6 +93,26 @@ public class Usuario {
 
 	public Instant getBloqueadoAte() {
 		return bloqueadoAte;
+	}
+
+	// ---------- alterações do perfil ----------
+
+	public void alterarNome(String novoNome) {
+		this.nome = novoNome;
+	}
+
+	/** @param novoEmail já normalizado, em minúsculas */
+	public void alterarEmail(String novoEmail) {
+		this.email = novoEmail;
+	}
+
+	/** @param novoTelefone somente dígitos, ou null para excluir */
+	public void alterarTelefone(String novoTelefone) {
+		this.telefone = novoTelefone;
+	}
+
+	public void alterarSenha(String novaSenhaHash) {
+		this.senhaHash = novaSenhaHash;
 	}
 
 	// ---------- regras do limite de tentativas de login ----------

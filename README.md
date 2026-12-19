@@ -6,7 +6,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end (152 automated tests) and front end complete; deployment in progress.
+**Status:** back end (215 automated tests) complete; the profile screens are being added to the front end, and deployment comes next.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -41,6 +41,8 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Transfers between accounts, with recipient confirmation and a nighttime limit
 - [x] Account statement with date filter and pagination
 - [x] Reopen the receipt of any transaction from the statement
+- [x] Profile: edit name and e-mail, optional phone number and address *(API ready, screens in progress)*
+- [x] Change password, sign out of other devices, download your data and close the account *(API ready, screens in progress)*
 
 ### Next versions
 
@@ -73,6 +75,11 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Unencrypted token (no JWE), on purpose:** since the token carries only the id and travels over HTTPS, encrypting it would add little. The real risk is the whole token being stolen, which is reduced by its short lifetime and by where the front end stores it.
 - **Rotating refresh tokens with theft detection:** the access token lives only in the front end's memory; the refresh token goes in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie that JavaScript can't read. Every refresh swaps it for a new one. If an already-used token shows up again, someone has a copy: the whole session is revoked. Two tabs refreshing at once don't count as theft (there is a 10-second grace window, and the token is locked during refresh). The database stores only each token's SHA-256 hash.
 - **Bank-style sessions:** 10 minutes of inactivity end the session; even with continuous use, the maximum is 8 hours.
+- **Changing the password signs out every other device:** if someone got in with the old password, changing it only helps if that person is also kicked out. Other devices can't renew their session anymore; the access token they already hold works until it expires, about 10 minutes later. That is the cost of not checking the database on every request.
+- **Consistent lock order for sessions too (user → account → token):** token refresh, password change and "sign out of other devices" all lock the user first. In a test with 8 devices refreshing while their owner signs them out, no session escapes and nothing deadlocks. Without that order, the same test fails with deadlocks.
+- **Wrong password on a confirmation returns 422, not 401:** for the front end, 401 means "expired token", so it would silently refresh the session and repeat the request, burning two attempts. These failures count toward the same limit as login.
+- **Closing an account keeps its history:** it requires the password and a zero balance, and deletes nothing, since the other party's statement depends on those entries. The account is locked before its balance is read, so a deposit arriving at the same moment is never lost.
+- **Personal data download (LGPD, Brazil's data protection law):** profile and full history as JSON. The CPF stays masked even there, because the route asks only for the access token.
 - **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response, in the same time.
 - **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes; real banks combine this with per-IP limits.
 - **Nighttime limit:** from 8 p.m. to 6 a.m. (Brasília time), the sum of transfers sent in the same night is capped at R$ 10,000.00. Capping the sum, not each transfer, is what actually protects the customer.
@@ -102,6 +109,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 ```mermaid
 erDiagram
     USUARIO ||--|| CONTA : possui
+    USUARIO ||--o| ENDERECO : mora
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     TRANSACAO ||--|{ LANCAMENTO : gera
@@ -115,6 +123,17 @@ erDiagram
         datetime criado_em
         int falhas_login
         datetime bloqueado_ate
+        varchar telefone
+    }
+    ENDERECO {
+        bigint usuario_id PK, FK
+        char cep
+        varchar logradouro
+        varchar numero
+        varchar complemento
+        varchar bairro
+        varchar cidade
+        char uf
     }
     CONTA {
         bigint id PK
@@ -167,6 +186,13 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/auth/login` | Logs in by e-mail or CPF and returns the token; locks after 5 failures |
 | `POST` | `/auth/refresh` | Renews the access token using the session cookie (with rotation) |
 | `POST` | `/auth/logout` | Ends the session on the server and clears the cookie |
+| `POST` | `/auth/senha` | Changes the password and signs out the other devices |
+| `POST` | `/auth/sessoes/encerrar-outras` | Signs out every device except the current one |
+| `POST` | `/auth/encerrar-conta` | Closes the account (asks for the password, requires a zero balance) |
+| `GET` `PATCH` | `/perfil` | Shows the profile; changes name and/or e-mail |
+| `PUT` `DELETE` | `/perfil/telefone` | Saves or removes the phone number |
+| `PUT` `DELETE` | `/perfil/endereco` | Saves or removes the address |
+| `GET` | `/perfil/meus-dados` | Downloads the profile and full history as JSON |
 | `GET` | `/conta` | Branch, number, balance and status of the account |
 | `POST` | `/depositos` | Simulated deposit (requires `Idempotency-Key`) |
 | `GET` | `/contas/{numero}` | Shows who will receive the money, before confirming a transfer |
@@ -236,7 +262,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 152 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 215 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -250,6 +276,8 @@ There are 152 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Front end: sign-up and login, with silent session renewal
 - [x] Front end: home screen (balance and latest entries)
 - [x] Front end: statement and transfers
+- [x] Profile and account security: API
+- [ ] Front end: profile and account security
 - [ ] Deployment, with enforced HTTPS and security headers
 
 ## Author

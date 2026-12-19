@@ -18,6 +18,11 @@ public final class Normalizacao {
 		return email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
 	}
 
+	/** Tira espaços do começo e do fim, comuns ao colar um texto. Null continua null. */
+	public static String semEspacosNasPontas(String texto) {
+		return texto == null ? null : texto.strip();
+	}
+
 	/** "52998224725" vira "***.982.247-**". Mostra só o miolo, como nos comprovantes de banco. */
 	public static String mascararCpf(String cpf) {
 		String digitos = somenteDigitos(cpf);
