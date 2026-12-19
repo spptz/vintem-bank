@@ -1,0 +1,78 @@
+# A porta de entrada do Vintém Bank em produção: o único container exposto à internet.
+#
+# Com um domínio de verdade em DOMINIO, o Caddy pede e renova o certificado HTTPS sozinho (Let's Encrypt)
+# e manda quem chega por http:// para https://.
+{
+	# A API de administração do Caddy não é usada.
+	admin off
+	# No teste local, não tenta instalar o certificado próprio dentro do container.
+	skip_install_trust
+}
+
+{$DOMINIO:vintem.localhost} {
+	encode zstd gzip
+
+	# ---------- cabeçalhos de segurança (valem para o site e para a API) ----------
+	# O ">" aplica o cabeçalho por último, por cima do que a API tiver mandado, para não sair repetido.
+	header {
+		# O navegador não adivinha o tipo de um arquivo: um texto nunca é executado como script.
+		>X-Content-Type-Options nosniff
+		# Nenhum outro site pode abrir o nosso num quadro invisível e induzir a pessoa a clicar (clickjacking).
+		>X-Frame-Options DENY
+		# Ao sair para outro site, o endereço da página em que a pessoa estava não vai junto.
+		>Referrer-Policy same-origin
+		# O site não usa nada disto, então nem um script injetado consegue pedir.
+		>Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# Isola a nossa aba de janelas abertas por outros sites.
+		>Cross-Origin-Opener-Policy same-origin
+		>Cross-Origin-Resource-Policy same-origin
+		-Server
+		-Via
+	}
+
+	# HSTS: por 1 ano, o navegador só acessa este domínio por HTTPS, mesmo que digitem http://.
+	# Fora do localhost, para não atrapalhar o desenvolvimento.
+	@producao not host localhost *.localhost
+	header @producao >Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	# ---------- API ----------
+	# O endpoint de saúde é para o Docker, não para a internet. Precisa ser um "handle": o Caddy escolhe
+	# um só deles, o de caminho mais específico, e um "respond" solto perderia para o /api/* abaixo.
+	handle /api/actuator* {
+		respond 404
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy api:8080
+	}
+
+	# ---------- site ----------
+	handle {
+		root * /srv
+
+		# Content-Security-Policy: a lista do que a página pode carregar. Mesmo que alguém consiga injetar
+		# HTML, um <script> no meio da página ou vindo de outro endereço não roda, e os dados não têm
+		# para onde ser enviados. "blob:" em img-src é a foto de perfil, montada na memória.
+		header >Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+		# Os arquivos em /assets têm um código no nome que muda junto com o conteúdo: podem ficar guardados
+		# para sempre. A página em si é sempre conferida, para uma versão nova aparecer na hora.
+		@assets path /assets/*
+		header @assets >Cache-Control "public, max-age=31536000, immutable"
+		@pagina not path /assets/*
+		header @pagina >Cache-Control no-cache
+
+		# /extrato e /perfil não existem como arquivos: quem cuida delas é o React, na página principal.
+		# Um arquivo que falta em /assets continua dando 404.
+		try_files {path} {path}/index.html
+		@rotaDoReact {
+			not path /assets/*
+			not file
+		}
+		rewrite @rotaDoReact /index.html
+		file_server
+	}
+}

@@ -43,6 +43,8 @@ public class SegurancaConfig {
 						.requestMatchers(HttpMethod.POST, "/auth/cadastro", "/auth/login", "/auth/refresh", "/auth/logout").permitAll()
 						.requestMatchers(ROTAS_DO_SWAGGER).permitAll()
 						.requestMatchers("/error").permitAll()
+						// Só diz se a API está de pé. É o que o Docker consulta; o Caddy não a expõe para fora.
+						.requestMatchers("/actuator/health").permitAll()
 						.anyRequest().authenticated())
 				// Lê o "Authorization: Bearer <token>" de cada requisição e valida assinatura e validade.
 				.oauth2ResourceServer(servidor -> servidor

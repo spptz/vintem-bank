@@ -1,0 +1,97 @@
+# O Vintém Bank completo, como em produção: site, API e banco.
+#
+#   1. cp .env.prod.example .env.prod   (e preencha as senhas)
+#   2. docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Para desenvolver, use o docker-compose.yml, que sobe só o MySQL.
+name: vintem-prod
+
+services:
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    # As únicas portas abertas para fora. A API e o banco não têm "ports": só são alcançados por aqui.
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMINIO: ${DOMINIO:-vintem.localhost}
+    volumes:
+      - caddy-dados:/data # os certificados HTTPS; sem isto, seriam pedidos de novo a cada reinício
+      - caddy-config:/config
+    networks: [publica, interna]
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE] # só o necessário para usar as portas 80 e 443
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 96m
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-vintem_bank}
+      DB_USER: ${DB_USER:?defina DB_USER no .env.prod}
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env.prod}
+      JWT_EXPIRACAO: ${JWT_EXPIRACAO:-10m}
+      # Quem recebe o HTTPS é o Caddy. Com isto, a API sabe que o acesso original era seguro.
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # Cabe numa máquina de 1 GB: memória limitada e o coletor de lixo mais econômico.
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=192m"
+    networks: [interna]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    # Com o disco somente leitura, um invasor não consegue gravar nada; só /tmp, que some ao reiniciar.
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    stop_grace_period: 40s
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-vintem_bank}
+      MYSQL_USER: ${DB_USER:?defina DB_USER no .env.prod}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?defina DB_ROOT_PASSWORD no .env.prod}
+      TZ: UTC
+    # Economia de memória: performance_schema sozinho ocupa perto de 200 MB.
+    command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=96M", "--max-connections=40"]
+    volumes:
+      - mysql-dados:/var/lib/mysql
+    networks: [interna]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+networks:
+  publica:
+  # "internal": os containers conversam entre si, mas nenhum deles alcança (nem é alcançado pela) internet por aqui.
+  interna:
+    internal: true
+
+volumes:
+  mysql-dados:
+  caddy-dados:
+  caddy-config:

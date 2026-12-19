@@ -1,12 +1,14 @@
 # Vintém Bank
 
+[![CI](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml/badge.svg)](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml)
+
 🇺🇸 [Read in English](README.md)
 
 > Cada vintém conta.
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end (232 testes automatizados) e front-end concluídos; deploy em andamento.
+**Status:** back-end (236 testes automatizados) e front-end concluídos; deploy em andamento.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -25,7 +27,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 | Front-end | React 19, TypeScript, Vite, React Router, Tailwind CSS |
 | Banco de dados | MySQL 8.4 |
 | Testes | JUnit 5, Mockito, Testcontainers |
-| Ambiente e documentação | Docker Compose, Swagger/OpenAPI |
+| Ambiente e documentação | Docker Compose, Caddy, GitHub Actions, Swagger/OpenAPI |
 
 ## Funcionalidades
 
@@ -97,6 +99,15 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Datas no horário de Brasília:** "dia 18" é de 00:00 a 23:59 em Brasília, mesmo com o banco em UTC. A consulta usa um intervalo semiaberto (`>= início` e `< fim`), sem a brecha do "até 23:59:59".
 - **Paginação estável:** a ordem desempata por id, então lançamentos no mesmo instante nunca se repetem nem somem entre uma página e outra. A resposta usa um DTO próprio, não o `Page` do Spring, para o contrato da API não mudar com as versões.
 - **Limite conhecido:** a paginação por número de página precisa contar o total de itens. Para uma conta pessoal, isso é rápido; em escala maior, o próximo passo seria paginação por cursor.
+
+### Produção
+
+- **Uma entrada só:** apenas o Caddy, que entrega o site e repassa `/api`, tem portas abertas. A API e o MySQL ficam numa rede interna do Docker, sem caminho para a internet em nenhum sentido.
+- **HTTPS por padrão:** o Caddy pede e renova o certificado sozinho, redireciona `http://` e envia HSTS, para o navegador nunca mais tentar o endereço inseguro.
+- **Content-Security-Policy rígida:** tudo é proibido, e só os arquivos do próprio site são liberados, sem `unsafe-inline`. Um script injetado não roda, e não há para onde mandar dados roubados.
+- **Containers com o mínimo de privilégio:** a API roda sem ser root, com disco somente leitura e sem capacidades do Linux. A imagem final não tem compilador nem código-fonte.
+- **Cabe num servidor de 1 GB:** cada container tem limite de memória, com MySQL e JVM ajustados para isso. Os três juntos usam cerca de 650 MB.
+- **Cada push é conferido do zero:** o GitHub Actions roda os testes, constrói as imagens, sobe o sistema inteiro numa máquina limpa e confere de fora redirecionamento, cabeçalhos, cookies e um cadastro completo. Esse script pegou um erro real durante o desenvolvimento: o endpoint de saúde estava acessível pela internet.
 
 ### Organização da API
 
@@ -215,7 +226,9 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 vintem-bank/
 ├── backend/             API em Java com Spring Boot
 ├── frontend/            Interface em React com TypeScript (Vite, Tailwind CSS)
+├── scripts/             Conferência do site publicado
 ├── docker-compose.yml   MySQL para desenvolvimento
+├── docker-compose.prod.yml  O sistema inteiro, como em produção
 ├── README.md            Este documento, em inglês
 └── README.pt-BR.md      Este documento, em português
 ```
@@ -264,6 +277,21 @@ vintem-bank/
 
    Abra `http://localhost:5173`. Em desenvolvimento, o Vite repassa `/api` para a API na porta 8080, então o navegador enxerga um endereço só: o cookie de sessão funciona e não é preciso configurar CORS.
 
+### O sistema inteiro em containers
+
+Para rodar exatamente como em produção, só com o Docker instalado:
+
+```bash
+cp .env.prod.example .env.prod      # e preencha as senhas
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Abra `https://vintem.localhost`. O navegador avisa sobre o certificado porque, no computador local, quem o emite é o próprio Caddy. Para conferir tudo de fora:
+
+```bash
+bash scripts/verificar-producao.sh https://vintem.localhost --completo
+```
+
 ### Testes
 
 ```bash
@@ -271,7 +299,7 @@ cd backend
 ./mvnw test
 ```
 
-São 232 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 236 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -288,7 +316,8 @@ São 232 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Perfil e segurança da conta: API
 - [x] Front-end: perfil e segurança da conta
 - [x] Foto de perfil
-- [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
+- [x] Preparação para produção: containers, HTTPS obrigatório, cabeçalhos de segurança e CI
+- [ ] Publicação num servidor
 
 ## Autor
 

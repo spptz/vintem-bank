@@ -31,6 +31,11 @@
 		<springdoc.version>3.3.0</springdoc.version>
 	</properties>
 	<dependencies>
+		<!-- Só o endpoint de saúde (/actuator/health), para o Docker saber se a API está pronta. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>

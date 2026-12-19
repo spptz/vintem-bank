@@ -1,0 +1,7 @@
+# Só entra no build o que está liberado aqui. Assim, nenhum segredo vai parar numa imagem por engano.
+*
+!.mvn
+!mvnw
+!pom.xml
+!src
+src/test

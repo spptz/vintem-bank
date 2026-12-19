@@ -1,12 +1,14 @@
 # Vintém Bank
 
+[![CI](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml/badge.svg)](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml)
+
 🇧🇷 [Leia em português](README.pt-BR.md)
 
 > Every penny counts. *(A "vintém" was an old Brazilian coin of very little value.)*
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end (232 automated tests) and front end complete; deployment in progress.
+**Status:** back end (236 automated tests) and front end complete; deployment in progress.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -25,7 +27,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 | Front end | React 19, TypeScript, Vite, React Router, Tailwind CSS |
 | Database | MySQL 8.4 |
 | Tests | JUnit 5, Mockito, Testcontainers |
-| Environment and docs | Docker Compose, Swagger/OpenAPI |
+| Environment and docs | Docker Compose, Caddy, GitHub Actions, Swagger/OpenAPI |
 
 > The code, database tables and API messages are in Portuguese, since the bank simulates a Brazilian product. A quick glossary: *conta* = account, *transação* = transaction, *lançamento* = ledger entry, *extrato* = statement, *depósito* = deposit, *transferência* = transfer, *comprovante* = receipt.
 
@@ -99,6 +101,15 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Dates in Brasília time:** "the 18th" means 00:00 to 23:59 in Brasília, even though the database stores UTC. The query uses a half-open interval (`>= start` and `< end`), avoiding the gap left by "until 23:59:59".
 - **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
 - **Known limitation:** page-number pagination needs a total count. That's fast for a personal account; at larger scale, the next step would be cursor-based pagination.
+
+### Production
+
+- **One way in:** only Caddy, which serves the site and forwards `/api`, has open ports. The API and MySQL live on an internal Docker network with no route to the internet, in either direction.
+- **HTTPS by default:** Caddy requests and renews the certificate by itself, redirects `http://` and sends HSTS, so browsers never try the insecure address again.
+- **Strict Content-Security-Policy:** everything is denied, then only the site's own files are allowed, with no `unsafe-inline`. An injected script doesn't run, and there is nowhere to send stolen data.
+- **Containers with the least privilege:** the API runs as a non-root user, on a read-only disk and with no Linux capabilities. The final image has no compiler or source code.
+- **Fits a 1 GB server:** memory is capped per container, with MySQL and the JVM tuned for it. The three containers together use about 650 MB.
+- **Every push is checked from scratch:** GitHub Actions runs the tests, builds the images, starts the whole system on a clean machine and checks redirects, headers, cookies and a full sign-up from the outside. That script caught a real mistake during development: the health endpoint was reachable from the internet.
 
 ### API design
 
@@ -217,7 +228,9 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 vintem-bank/
 ├── backend/             Java API with Spring Boot
 ├── frontend/            React + TypeScript UI (Vite, Tailwind CSS)
+├── scripts/             Checks for the deployed site
 ├── docker-compose.yml   MySQL for development
+├── docker-compose.prod.yml  The whole system, as in production
 ├── README.md            This document, in English
 └── README.pt-BR.md      This document, in Portuguese
 ```
@@ -266,6 +279,21 @@ vintem-bank/
 
    Open `http://localhost:5173`. In development, Vite forwards `/api` to the API on port 8080, so the browser sees a single origin: the session cookie works and no CORS setup is needed.
 
+### The whole system in containers
+
+To run it exactly as in production, with only Docker installed:
+
+```bash
+cp .env.prod.example .env.prod      # then fill in the passwords
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Open `https://vintem.localhost`. The browser warns about the certificate because, locally, Caddy issues its own. To check everything from the outside:
+
+```bash
+bash scripts/verificar-producao.sh https://vintem.localhost --completo
+```
+
 ### Tests
 
 ```bash
@@ -273,7 +301,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 232 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 236 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -290,7 +318,8 @@ There are 232 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Profile and account security: API
 - [x] Front end: profile and account security
 - [x] Profile picture
-- [ ] Deployment, with enforced HTTPS and security headers
+- [x] Production setup: containers, enforced HTTPS, security headers and CI
+- [ ] Publish to a server
 
 ## Author
 

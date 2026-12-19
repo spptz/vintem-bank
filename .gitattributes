@@ -1,0 +1,4 @@
+# Arquivos que rodam dentro do Linux precisam de fim de linha LF, mesmo quando baixados no Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
