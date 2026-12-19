@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end (236 testes automatizados) e front-end concluídos; deploy em andamento.
+**Status:** back-end (249 testes automatizados) e front-end concluídos; deploy em andamento.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -84,8 +84,9 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Senha errada numa confirmação dá 422, não 401:** para o front, 401 significa "token vencido"; ele renovaria a sessão e repetiria o pedido sozinho, gastando duas tentativas. Esses erros contam no mesmo limite do login.
 - **Encerrar a conta mantém o histórico:** exige a senha e saldo zero, e mantém todas as transações, porque o extrato da outra pessoa depende desses lançamentos. A conta é travada antes de ler o saldo, então um depósito que chega no mesmo instante nunca se perde.
 - **Baixar os próprios dados (LGPD):** cadastro e histórico completo em JSON. O CPF sai mascarado até ali, porque a rota pede só o token de acesso.
-- **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
-- **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). Erros pelo e-mail e pelo CPF somam juntos, e a linha do usuário é travada durante o login, para que tentativas simultâneas não escapem do limite. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos; bancos reais combinam isso com limite por IP.
+- **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta. Um dos testes roda fora de uma transação única, de propósito: os testes com `@Transactional` escondiam um erro que só aparecia no commit, em que um e-mail inexistente dava 500 em vez de 401.
+- **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). Erros pelo e-mail e pelo CPF somam juntos, e a linha do usuário é travada durante o login, para que tentativas simultâneas não escapem do limite. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos.
+- **Limite por endereço, contra robôs:** no máximo 30 logins ou cadastros com erro a cada 15 minutos, e 5 contas novas por hora, do mesmo endereço de internet. Isso impede testar uma senha comum em muitas contas, o que o limite por usuário nunca perceberia. Só os erros contam, então uma sala inteira atrás do mesmo endereço consegue entrar. Falsificar o `X-Forwarded-For` não adianta: o Caddy descarta o que o cliente manda, e o CI confere isso. A contagem fica na memória, o que basta para uma API só; com várias, seria preciso um armazenamento comum, como o Redis.
 - **Limite noturno:** das 20h às 6h (horário de Brasília), a soma das transferências enviadas na mesma noite é limitada a R$ 10.000,00. Somar, e não limitar cada transferência, é o que protege de fato.
 - **Confirmação do destinatário:** antes de transferir, `GET /contas/{numero}` mostra nome, CPF mascarado, instituição, agência e conta, como a tela do Pix. Contas que não podem receber não têm os dados expostos.
 - **Comprovante sem saldo:** o comprovante de transferência mostra as duas partes, mas não o saldo de ninguém, porque é feito para ser compartilhado.
@@ -312,7 +313,7 @@ cd backend
 ./mvnw test
 ```
 
-São 236 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 249 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 

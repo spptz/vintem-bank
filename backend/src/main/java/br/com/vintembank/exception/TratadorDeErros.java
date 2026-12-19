@@ -164,6 +164,17 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 				.body(problema);
 	}
 
+	@ExceptionHandler(MuitasRequisicoesException.class)
+	ResponseEntity<ProblemDetail> muitasRequisicoes(MuitasRequisicoesException ex) {
+		long segundos = Math.max(ex.getEspera().toSeconds(), 1);
+		long minutos = (segundos + 59) / 60; // para cima: faltando 30 segundos, diz "1 minuto"
+		ProblemDetail problema = problema(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas",
+				"%s. Tente de novo em %d %s.".formatted(ex.getMessage(), minutos, minutos == 1 ? "minuto" : "minutos"));
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(segundos))
+				.body(problema);
+	}
+
 	@ExceptionHandler(AuthenticationException.class)
 	ResponseEntity<ProblemDetail> naoAutenticado(AuthenticationException ex) {
 		boolean tokenInvalido = ex instanceof InvalidBearerTokenException;

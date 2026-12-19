@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end (236 automated tests) and front end complete; deployment in progress.
+**Status:** back end (249 automated tests) and front end complete; deployment in progress.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -86,8 +86,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Wrong password on a confirmation returns 422, not 401:** for the front end, 401 means "expired token", so it would silently refresh the session and repeat the request, burning two attempts. These failures count toward the same limit as login.
 - **Closing an account keeps its history:** it requires the password and a zero balance, and keeps every transaction, since the other party's statement depends on those entries. The account is locked before its balance is read, so a deposit arriving at the same moment is never lost.
 - **Personal data download (LGPD, Brazil's data protection law):** profile and full history as JSON. The CPF stays masked even there, because the route asks only for the access token.
-- **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response, in the same time.
-- **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes; real banks combine this with per-IP limits.
+- **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response. One of the tests runs outside a shared transaction on purpose: the usual `@Transactional` tests hid a bug that only showed at commit time, where an unknown e-mail returned 500 instead of 401.
+- **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes.
+- **Per-address limit against bots:** at most 30 failed logins or sign-ups every 15 minutes, and 5 new accounts per hour, from the same internet address. It stops one common password from being tried against many accounts, which the per-user limit would never notice. Only failures count, so a whole classroom behind one address can still log in. Forging `X-Forwarded-For` doesn't help: Caddy discards what the client sends, and CI checks that. The count lives in memory, which is enough for a single API instance; several would need a shared store such as Redis.
 - **Nighttime limit:** from 8 p.m. to 6 a.m. (Brasília time), the sum of transfers sent in the same night is capped at R$ 10,000.00. Capping the sum, not each transfer, is what actually protects the customer.
 - **Recipient confirmation:** before transferring, `GET /contas/{numero}` shows the recipient's name, masked CPF, institution, branch and account, like Brazil's Pix confirmation screen. Accounts that can't receive money don't have their data exposed.
 - **Receipts without balances:** a transfer receipt shows both parties but nobody's balance, because receipts are made to be shared.
@@ -314,7 +315,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 236 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 249 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 

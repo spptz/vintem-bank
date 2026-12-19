@@ -46,6 +46,8 @@ conferir "arquivo que não existe dá 404" "^404$" "$(status "$SITE/assets/nao-e
 
 echo "API"
 conferir "sem login dá 401" "^401$" "$(status "$SITE/api/conta")"
+conferir "e-mail sem cadastro dá 401, como senha errada" "^401$" "$(status "$SITE/api/auth/login" \
+	-H 'Content-Type: application/json' -d '{"identificador":"ninguem@exemplo.com","senha":"errada"}')"
 api=$(curl "${OPCOES[@]}" -D - -o /dev/null "$SITE/api/conta")
 conferir "cabeçalhos sem repetição" "^1$" "$(grep -ci '^x-content-type-options:' <<<"$api")"
 conferir "saúde da API não aparece para fora" "^404$" "$(status "$SITE/api/actuator/health")"
@@ -65,6 +67,13 @@ if [[ "${2:-}" == "--completo" ]]; then
 	# Um PNG de 1×1: confere se o Java do container consegue processar imagens.
 	base64 -d >"$pasta/foto.png" <<<'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 	conferir "foto de perfil" "^200$" "$(cd "$pasta" && status -X PUT "$SITE/api/perfil/foto" -H "Authorization: Bearer $token" -F "foto=@foto.png;type=image/png")"
+
+	# A pessoa tenta fingir um endereço diferente a cada vez. O Caddy precisa ignorar isso.
+	for i in $(seq 1 31); do
+		ultimo=$(status -H "X-Forwarded-For: 10.0.0.$i" -H 'Content-Type: application/json' "$SITE/api/auth/login" \
+			-d '{"identificador":"ninguem@exemplo.com","senha":"errada"}')
+	done
+	conferir "mudar o X-Forwarded-For não escapa do limite de tentativas" "^429$" "$ultimo"
 fi
 
 echo

@@ -67,6 +67,15 @@ vintem:
     # Depois de 5 senhas erradas seguidas, o login fica bloqueado por 15 minutos.
     tentativas-maximas: 5
     tempo-de-bloqueio: 15m
+  limite-por-origem:
+    # Por endereço de internet (IP), para frear robôs. Só contam logins e cadastros que deram errado...
+    falhas:
+      maximo: 30
+      periodo: 15m
+    # ...e contas que foram mesmo criadas.
+    cadastros:
+      maximo: 5
+      periodo: 1h
   deposito:
     # Maior valor aceito num único depósito simulado.
     valor-maximo: 10000.00
