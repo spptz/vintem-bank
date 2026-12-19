@@ -45,6 +45,8 @@ conferir "não revela qual é o servidor" "^0$" "$(grep -ciE '^(server|via|x-pow
 conferir "rota do React (/extrato) abre direto" "^200$" "$(status "$SITE/extrato")"
 asset=$(curl "${OPCOES[@]}" "$SITE/" | grep -oE '/assets/[^"]+\.js' | head -1)
 conferir "arquivos em /assets ficam em cache" "^cache-control: .*immutable" "$(curl "${OPCOES[@]}" -D - -o /dev/null "$SITE$asset")"
+previa=$(curl "${OPCOES[@]}" "$SITE/" | grep -oE 'og:image" content="https://[^"]+' | sed -E 's#.*https://[^/]+##')
+conferir "cartão do link (WhatsApp, LinkedIn) tem imagem" "^200 image/png" "$(curl "${OPCOES[@]}" -o /dev/null -w '%{http_code} %{content_type}' "$SITE$previa")"
 conferir "arquivo que não existe dá 404" "^404$" "$(status "$SITE/assets/nao-existe.js")"
 
 echo "API"

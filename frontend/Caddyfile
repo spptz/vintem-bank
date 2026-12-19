@@ -25,10 +25,15 @@
 		>Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		# Isola a nossa aba de janelas abertas por outros sites.
 		>Cross-Origin-Opener-Policy same-origin
-		>Cross-Origin-Resource-Policy same-origin
 		-Server
 		-Via
 	}
+
+	# Nenhum outro site pode usar os nossos arquivos. A exceção é a imagem do cartão do link, feita para isso.
+	@paraOsOutros path /previa.png
+	header @paraOsOutros >Cross-Origin-Resource-Policy cross-origin
+	@soNosso not path /previa.png
+	header @soNosso >Cross-Origin-Resource-Policy same-origin
 
 	# HSTS: por 1 ano, o navegador só acessa este domínio por HTTPS, mesmo que digitem http://.
 	# Fora do localhost, para não atrapalhar o desenvolvimento.
