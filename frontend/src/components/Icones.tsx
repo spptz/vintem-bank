@@ -97,6 +97,13 @@ export const IconeArquivo = (p: P) => (
   </Icone>
 )
 
+export const IconeCamera = (p: P) => (
+  <Icone {...p}>
+    <path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2.5h5L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+    <circle cx="12" cy="12.5" r="3.5" />
+  </Icone>
+)
+
 export const IconeSaida = (p: P) => (
   <Icone {...p}>
     <path d="M7 17 17 7M9 7h8v8" />

@@ -47,6 +47,10 @@ public class Usuario {
 	@Column(length = 11)
 	private String telefone;
 
+	/** Quando a foto de perfil atual foi salva. Nulo se não há foto. O conteúdo fica em FotoPerfil. */
+	@Column(name = "foto_atualizada_em")
+	private Instant fotoAtualizadaEm;
+
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Usuario() {
 	}
@@ -83,6 +87,10 @@ public class Usuario {
 		return telefone;
 	}
 
+	public Instant getFotoAtualizadaEm() {
+		return fotoAtualizadaEm;
+	}
+
 	public Instant getCriadoEm() {
 		return criadoEm;
 	}
@@ -109,6 +117,11 @@ public class Usuario {
 	/** @param novoTelefone somente dígitos, ou null para excluir */
 	public void alterarTelefone(String novoTelefone) {
 		this.telefone = novoTelefone;
+	}
+
+	/** @param quando null para dizer que não há mais foto */
+	public void registrarFoto(Instant quando) {
+		this.fotoAtualizadaEm = quando;
 	}
 
 	public void alterarSenha(String novaSenhaHash) {

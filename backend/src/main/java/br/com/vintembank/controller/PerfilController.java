@@ -1,8 +1,11 @@
 package br.com.vintembank.controller;
 
+import java.io.IOException;
+
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,15 +13,20 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import br.com.vintembank.dto.AlterarPerfilRequest;
 import br.com.vintembank.dto.EnderecoRequest;
+import br.com.vintembank.dto.FotoResponse;
 import br.com.vintembank.dto.MeusDadosResponse;
 import br.com.vintembank.dto.PerfilResponse;
 import br.com.vintembank.dto.TelefoneRequest;
+import br.com.vintembank.exception.RequisicaoInvalidaException;
 import br.com.vintembank.service.PerfilService;
+import br.com.vintembank.service.ProcessadorDeFoto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -30,9 +38,11 @@ import jakarta.validation.Valid;
 public class PerfilController {
 
 	private final PerfilService perfilService;
+	private final ProcessadorDeFoto processadorDeFoto;
 
-	public PerfilController(PerfilService perfilService) {
+	public PerfilController(PerfilService perfilService, ProcessadorDeFoto processadorDeFoto) {
 		this.perfilService = perfilService;
+		this.processadorDeFoto = processadorDeFoto;
 	}
 
 	@GetMapping
@@ -73,6 +83,32 @@ public class PerfilController {
 	@Operation(summary = "Exclui o endereço")
 	public void excluirEndereco(@UsuarioLogado Long usuarioId) {
 		perfilService.excluirEndereco(usuarioId);
+	}
+
+	@PutMapping(path = "/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@Operation(summary = "Adiciona ou troca a foto de perfil",
+			description = "JPEG ou PNG de até 2 MB e 2048 × 2048 pixels. A API recorta o centro, reduz para "
+					+ "256 × 256 e descarta os dados escondidos no arquivo, como a localização.")
+	public FotoResponse salvarFoto(@UsuarioLogado Long usuarioId,
+			@RequestPart(name = "foto", required = false) MultipartFile arquivo) throws IOException {
+		if (arquivo == null || arquivo.isEmpty()) {
+			throw new RequisicaoInvalidaException("Envie a imagem no campo \"foto\".");
+		}
+		// Processar fica fora da transação, para não segurar uma conexão do banco durante esse trabalho.
+		return perfilService.salvarFoto(usuarioId, processadorDeFoto.processar(arquivo.getBytes()));
+	}
+
+	@GetMapping(path = "/foto", produces = MediaType.IMAGE_JPEG_VALUE)
+	@Operation(summary = "A foto de perfil do usuário logado; 404 se não houver")
+	public byte[] foto(@UsuarioLogado Long usuarioId) {
+		return perfilService.foto(usuarioId);
+	}
+
+	@DeleteMapping("/foto")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Operation(summary = "Exclui a foto de perfil")
+	public void excluirFoto(@UsuarioLogado Long usuarioId) {
+		perfilService.excluirFoto(usuarioId);
 	}
 
 	@GetMapping("/meus-dados")

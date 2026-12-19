@@ -21,21 +21,23 @@ export class ErroDaApi extends Error {
 }
 
 export interface OpcoesDeRequisicao extends Omit<RequestInit, 'body'> {
-  /** Objeto enviado como JSON. */
+  /** Objeto enviado como JSON, ou um FormData para mandar arquivo. */
   corpo?: unknown
   /** Token de acesso; vira o cabeçalho Authorization. */
   token?: string
 }
 
 /**
- * fetch com tipagem: devolve o JSON da resposta como T
+ * fetch com tipagem: devolve o JSON da resposta como T (ou um Blob, se vier uma imagem)
  * ou lança ErroDaApi com a mensagem do back-end.
  */
 export async function requisitar<T>(caminho: string, opcoes: OpcoesDeRequisicao = {}): Promise<T> {
   const { corpo, token, headers: cabecalhosExtras, ...resto } = opcoes
   const cabecalhos = new Headers(cabecalhosExtras)
-  cabecalhos.set('Accept', 'application/json')
-  if (corpo !== undefined) cabecalhos.set('Content-Type', 'application/json')
+  if (!cabecalhos.has('Accept')) cabecalhos.set('Accept', 'application/json')
+  // Com FormData, quem define o Content-Type é o navegador: ele inclui o separador entre as partes.
+  const ehFormulario = corpo instanceof FormData
+  if (corpo !== undefined && !ehFormulario) cabecalhos.set('Content-Type', 'application/json')
   if (token) cabecalhos.set('Authorization', `Bearer ${token}`)
 
   let resposta: Response
@@ -43,7 +45,7 @@ export async function requisitar<T>(caminho: string, opcoes: OpcoesDeRequisicao 
     resposta = await fetch(BASE + caminho, {
       ...resto,
       headers: cabecalhos,
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      body: corpo === undefined ? undefined : ehFormulario ? corpo : JSON.stringify(corpo),
       credentials: 'same-origin',
     })
   } catch (erro) {
@@ -54,6 +56,7 @@ export async function requisitar<T>(caminho: string, opcoes: OpcoesDeRequisicao 
 
   if (resposta.ok) {
     if (resposta.status === 204) return undefined as T
+    if (resposta.headers.get('Content-Type')?.startsWith('image/')) return (await resposta.blob()) as T
     return (await resposta.json()) as T
   }
   throw await erroDaResposta(resposta)

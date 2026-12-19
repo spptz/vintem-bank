@@ -6,7 +6,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** back end (218 automated tests) and front end complete; deployment in progress.
+**Status:** back end (232 automated tests) and front end complete; deployment in progress.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -42,6 +42,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Account statement with date filter and pagination
 - [x] Reopen the receipt of any transaction from the statement
 - [x] Profile: edit name and e-mail, optional phone number and address
+- [x] Profile picture, resized in the browser before upload
 - [x] Change password, sign out of other devices, download your data and close the account
 
 ### Next versions
@@ -78,8 +79,10 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Changing the password signs out every other device:** if someone got in with the old password, changing it only helps if that person is also kicked out. Other devices can't renew their session anymore; the access token they already hold works until it expires, about 10 minutes later. That is the cost of not checking the database on every request.
 - **Consistent lock order for sessions too (user → account → token):** token refresh, password change and "sign out of other devices" all lock the user first. In a test with 8 devices refreshing while their owner signs them out, no session escapes and nothing deadlocks. Without that order, the same test fails with deadlocks.
 - **Changing the e-mail asks for the password:** the e-mail is also the login, so someone holding an unlocked phone can't take the account over. The password is checked before looking up whether the new e-mail is taken.
+- **Uploads are never trusted:** the file name and `Content-Type` prove nothing, so the API opens the image, crops it and draws a new 256×256 JPEG. The received bytes are never stored, which discards hidden scripts and the GPS location phones embed in photos. Declared dimensions are checked before decoding, so a tiny PNG claiming 50,000 × 50,000 pixels can't exhaust the server's memory. Tests cover each of these files.
+- **Profile picture stored in the database, on purpose:** it takes a few KB, and free hosting usually wipes the disk on every restart. It lives in its own table, so reading a user never loads an image. At larger scale, object storage (such as S3) would be the right place. Only the owner can see it.
 - **Wrong password on a confirmation returns 422, not 401:** for the front end, 401 means "expired token", so it would silently refresh the session and repeat the request, burning two attempts. These failures count toward the same limit as login.
-- **Closing an account keeps its history:** it requires the password and a zero balance, and deletes nothing, since the other party's statement depends on those entries. The account is locked before its balance is read, so a deposit arriving at the same moment is never lost.
+- **Closing an account keeps its history:** it requires the password and a zero balance, and keeps every transaction, since the other party's statement depends on those entries. The account is locked before its balance is read, so a deposit arriving at the same moment is never lost.
 - **Personal data download (LGPD, Brazil's data protection law):** profile and full history as JSON. The CPF stays masked even there, because the route asks only for the access token.
 - **Login that doesn't reveal accounts:** an unknown e-mail/CPF and a wrong password get the same response, in the same time.
 - **Login attempt limit:** 5 consecutive wrong passwords lock login for 15 minutes (HTTP 429 with `Retry-After`). Failures by e-mail and by CPF count together, and the user row is locked during login so simultaneous attempts can't slip past the limit. Known trade-off: someone who knows a person's e-mail can lock that person out for 15 minutes; real banks combine this with per-IP limits.
@@ -111,6 +114,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 erDiagram
     USUARIO ||--|| CONTA : possui
     USUARIO ||--o| ENDERECO : mora
+    USUARIO ||--o| FOTO_PERFIL : mostra
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     TRANSACAO ||--|{ LANCAMENTO : gera
@@ -125,6 +129,11 @@ erDiagram
         int falhas_login
         datetime bloqueado_ate
         varchar telefone
+        datetime foto_atualizada_em
+    }
+    FOTO_PERFIL {
+        bigint usuario_id PK, FK
+        mediumblob conteudo
     }
     ENDERECO {
         bigint usuario_id PK, FK
@@ -193,6 +202,7 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `GET` `PATCH` | `/perfil` | Shows the profile; changes name and/or e-mail (the e-mail requires the current password) |
 | `PUT` `DELETE` | `/perfil/telefone` | Saves or removes the phone number |
 | `PUT` `DELETE` | `/perfil/endereco` | Saves or removes the address |
+| `GET` `PUT` `DELETE` | `/perfil/foto` | Shows, saves or removes the profile picture |
 | `GET` | `/perfil/meus-dados` | Downloads the profile and full history as JSON |
 | `GET` | `/conta` | Branch, number, balance and status of the account |
 | `POST` | `/depositos` | Simulated deposit (requires `Idempotency-Key`) |
@@ -263,7 +273,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 218 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 232 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -279,6 +289,7 @@ There are 218 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Front end: statement and transfers
 - [x] Profile and account security: API
 - [x] Front end: profile and account security
+- [x] Profile picture
 - [ ] Deployment, with enforced HTTPS and security headers
 
 ## Author

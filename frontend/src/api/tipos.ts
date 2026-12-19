@@ -8,6 +8,8 @@ export interface Usuario {
   nome: string
   email: string
   cpfMascarado: string
+  /** Quando a foto de perfil foi salva; null se não há foto. Muda a cada foto nova. */
+  fotoAtualizadaEm: string | null
 }
 
 export interface Conta {
@@ -119,6 +121,11 @@ export interface Perfil {
   endereco: Endereco | null
   agencia: string
   conta: string
+}
+
+/** Resposta de PUT /perfil/foto. */
+export interface FotoResponse {
+  fotoAtualizadaEm: string
 }
 
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */

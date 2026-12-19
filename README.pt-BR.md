@@ -6,7 +6,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** back-end (218 testes automatizados) e front-end concluídos; deploy em andamento.
+**Status:** back-end (232 testes automatizados) e front-end concluídos; deploy em andamento.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -40,6 +40,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Extrato com filtro por período e paginação
 - [x] Reabrir o comprovante de qualquer transação a partir do extrato
 - [x] Perfil: alterar nome e e-mail, com telefone e endereço opcionais
+- [x] Foto de perfil, reduzida no navegador antes do envio
 - [x] Alterar senha, sair dos outros dispositivos, baixar os próprios dados e encerrar a conta
 
 ### Próximas versões
@@ -76,8 +77,10 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Trocar a senha derruba os outros dispositivos:** se alguém entrou com a senha antiga, trocá-la só adianta se essa pessoa também sair. Os outros dispositivos não renovam mais a sessão; o token de acesso que já têm vale até vencer, em cerca de 10 minutos. É o preço de não consultar o banco a cada requisição.
 - **Ordem de travas também nas sessões (usuário → conta → token):** renovar a sessão, trocar a senha e "sair dos outros dispositivos" travam primeiro o usuário. Num teste com 8 aparelhos renovando enquanto o dono os derruba, nenhuma sessão escapa e nada trava. Sem essa ordem, o mesmo teste falha com deadlocks.
 - **Trocar o e-mail pede a senha:** ele também é o login, então quem pegar um celular desbloqueado não consegue tomar a conta. A senha é conferida antes de verificar se o e-mail novo já tem dono.
+- **Upload nunca é confiável:** o nome do arquivo e o `Content-Type` não provam nada, então a API abre a imagem, recorta e desenha um JPEG novo de 256×256. Os bytes recebidos nunca são guardados, o que descarta scripts escondidos e a localização (GPS) que o celular grava nas fotos. As dimensões declaradas são conferidas antes de abrir a imagem, então um PNG minúsculo que diz ter 50.000 × 50.000 pixels não esgota a memória do servidor. Os testes cobrem cada um desses arquivos.
+- **Foto guardada no banco, por escolha:** ela ocupa poucos KB, e hospedagens gratuitas costumam apagar o disco a cada reinício. Fica em tabela própria, para ler um usuário nunca carregar uma imagem. Em escala maior, o lugar certo seria um armazenamento de objetos, como o S3. Só o dono vê a própria foto.
 - **Senha errada numa confirmação dá 422, não 401:** para o front, 401 significa "token vencido"; ele renovaria a sessão e repetiria o pedido sozinho, gastando duas tentativas. Esses erros contam no mesmo limite do login.
-- **Encerrar a conta mantém o histórico:** exige a senha e saldo zero, e não apaga nada, porque o extrato da outra pessoa depende desses lançamentos. A conta é travada antes de ler o saldo, então um depósito que chega no mesmo instante nunca se perde.
+- **Encerrar a conta mantém o histórico:** exige a senha e saldo zero, e mantém todas as transações, porque o extrato da outra pessoa depende desses lançamentos. A conta é travada antes de ler o saldo, então um depósito que chega no mesmo instante nunca se perde.
 - **Baixar os próprios dados (LGPD):** cadastro e histórico completo em JSON. O CPF sai mascarado até ali, porque a rota pede só o token de acesso.
 - **Login sem revelar cadastros:** e-mail/CPF inexistente e senha errada dão a mesma resposta, no mesmo tempo.
 - **Limite de tentativas de login:** 5 senhas erradas seguidas bloqueiam o login por 15 minutos (HTTP 429 com `Retry-After`). Erros pelo e-mail e pelo CPF somam juntos, e a linha do usuário é travada durante o login, para que tentativas simultâneas não escapem do limite. Ressalva consciente: quem souber o e-mail de alguém pode bloquear o login dessa pessoa por 15 minutos; bancos reais combinam isso com limite por IP.
@@ -109,6 +112,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 erDiagram
     USUARIO ||--|| CONTA : possui
     USUARIO ||--o| ENDERECO : mora
+    USUARIO ||--o| FOTO_PERFIL : mostra
     USUARIO ||--o{ REFRESH_TOKEN : sessoes
     CONTA ||--o{ LANCAMENTO : registra
     TRANSACAO ||--|{ LANCAMENTO : gera
@@ -123,6 +127,11 @@ erDiagram
         int falhas_login
         datetime bloqueado_ate
         varchar telefone
+        datetime foto_atualizada_em
+    }
+    FOTO_PERFIL {
+        bigint usuario_id PK, FK
+        mediumblob conteudo
     }
     ENDERECO {
         bigint usuario_id PK, FK
@@ -191,6 +200,7 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `GET` `PATCH` | `/perfil` | Mostra os dados cadastrais; altera nome e/ou e-mail (o e-mail exige a senha atual) |
 | `PUT` `DELETE` | `/perfil/telefone` | Grava ou exclui o telefone |
 | `PUT` `DELETE` | `/perfil/endereco` | Grava ou exclui o endereço |
+| `GET` `PUT` `DELETE` | `/perfil/foto` | Mostra, grava ou exclui a foto de perfil |
 | `GET` | `/perfil/meus-dados` | Baixa o cadastro e o histórico completo em JSON |
 | `GET` | `/conta` | Agência, número, saldo e status da conta |
 | `POST` | `/depositos` | Depósito simulado (exige `Idempotency-Key`) |
@@ -261,7 +271,7 @@ cd backend
 ./mvnw test
 ```
 
-São 218 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 232 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -277,6 +287,7 @@ São 218 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Front-end: extrato e transferência
 - [x] Perfil e segurança da conta: API
 - [x] Front-end: perfil e segurança da conta
+- [x] Foto de perfil
 - [ ] Deploy, com HTTPS obrigatório e cabeçalhos de segurança
 
 ## Autor

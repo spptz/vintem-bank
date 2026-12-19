@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
-import { Avatar } from '../../components/Avatar'
 import { IconeArquivo, IconeCadeado, IconePessoa, IconeSair, IconeSeta } from '../../components/Icones'
+import { EditorDeFoto } from './EditorDeFoto'
 
 /** /perfil — quem é a pessoa, a conta dela e o menu das telas de cadastro e segurança. */
 export function Perfil() {
@@ -18,14 +18,13 @@ export function Perfil() {
 
   return (
     <div className="mx-auto max-w-2xl px-5 pt-8 sm:px-8 lg:px-0 lg:pt-2">
-      <section className="flex items-center gap-4 rounded-2xl bg-marinho p-6 text-white sm:p-8">
-        <Avatar nome={usuario.nome} className="size-16 text-2xl" />
-        <div className="min-w-0">
+      <section className="rounded-2xl bg-marinho p-6 text-white sm:p-8">
+        <EditorDeFoto nome={usuario.nome}>
           <h1 className="text-2xl font-semibold break-words">{usuario.nome}</h1>
           <p className="mt-1 text-sm text-sobre-marinho tabular-nums">
             Agência {conta.agencia} · Conta {conta.numero}
           </p>
-        </div>
+        </EditorDeFoto>
       </section>
 
       <nav aria-label="Opções do perfil" className="mt-6 space-y-3">

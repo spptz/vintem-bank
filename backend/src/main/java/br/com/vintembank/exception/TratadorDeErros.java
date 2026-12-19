@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import br.com.vintembank.controller.CookieDeSessao;
@@ -81,6 +82,14 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
 				? "Data inválida em '%s'. Use o formato AAAA-MM-DD.".formatted(parametro)
 				: "Valor inválido em '%s'.".formatted(parametro);
 		return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "Parâmetro inválido", detalhe));
+	}
+
+	/** Arquivo maior que o limite de upload (application.yml). O servidor recusa sem guardá-lo na memória. */
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+				.body(problema(HttpStatus.CONTENT_TOO_LARGE, "Arquivo grande demais", "O arquivo pode ter no máximo 2 MB."));
 	}
 
 	@ExceptionHandler(RequisicaoInvalidaException.class)

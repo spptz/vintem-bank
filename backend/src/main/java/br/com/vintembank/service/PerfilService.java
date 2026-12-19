@@ -10,18 +10,22 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.vintembank.dto.AlterarPerfilRequest;
 import br.com.vintembank.dto.ContaResponse;
 import br.com.vintembank.dto.EnderecoRequest;
+import br.com.vintembank.dto.FotoResponse;
 import br.com.vintembank.dto.MeusDadosResponse;
 import br.com.vintembank.dto.PerfilResponse;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Endereco;
+import br.com.vintembank.entity.FotoPerfil;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.ConflitoException;
 import br.com.vintembank.exception.ContaEncerradaException;
 import br.com.vintembank.exception.LoginBloqueadoException;
+import br.com.vintembank.exception.RecursoNaoEncontradoException;
 import br.com.vintembank.exception.RequisicaoInvalidaException;
 import br.com.vintembank.exception.SenhaIncorretaException;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.EnderecoRepository;
+import br.com.vintembank.repository.FotoPerfilRepository;
 import br.com.vintembank.repository.UsuarioRepository;
 import br.com.vintembank.util.Normalizacao;
 
@@ -38,15 +42,17 @@ public class PerfilService {
 	private final UsuarioRepository usuarios;
 	private final ContaRepository contas;
 	private final EnderecoRepository enderecos;
+	private final FotoPerfilRepository fotos;
 	private final ExtratoService extrato;
 	private final TentativasDeSenha tentativas;
 	private final Clock relogio;
 
 	public PerfilService(UsuarioRepository usuarios, ContaRepository contas, EnderecoRepository enderecos,
-			ExtratoService extrato, TentativasDeSenha tentativas, Clock relogio) {
+			FotoPerfilRepository fotos, ExtratoService extrato, TentativasDeSenha tentativas, Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.enderecos = enderecos;
+		this.fotos = fotos;
 		this.extrato = extrato;
 		this.tentativas = tentativas;
 		this.relogio = relogio;
@@ -125,13 +131,36 @@ public class PerfilService {
 		enderecos.deleteById(usuarioId);
 	}
 
+	/** @param jpeg já conferido e gerado pelo ProcessadorDeFoto, nunca o arquivo recebido */
+	@Transactional
+	public FotoResponse salvarFoto(Long usuarioId, byte[] jpeg) {
+		Usuario usuario = travarParaAlterar(usuarioId);
+		fotos.save(new FotoPerfil(usuarioId, jpeg));
+		// O MySQL guarda até microssegundos. Cortando aqui, o valor é o mesmo agora e quando lido do banco.
+		usuario.registrarFoto(Instant.now(relogio).truncatedTo(ChronoUnit.MICROS));
+		return new FotoResponse(usuario.getFotoAtualizadaEm());
+	}
+
+	@Transactional(readOnly = true)
+	public byte[] foto(Long usuarioId) {
+		return fotos.findById(usuarioId).map(FotoPerfil::getConteudo)
+				.orElseThrow(() -> new RecursoNaoEncontradoException("Você ainda não tem foto de perfil."));
+	}
+
+	@Transactional
+	public void excluirFoto(Long usuarioId) {
+		travarParaAlterar(usuarioId).registrarFoto(null);
+		fotos.deleteById(usuarioId);
+	}
+
 	/** Cadastro, conta e histórico completo, para o usuário baixar. */
 	@Transactional(readOnly = true)
 	public MeusDadosResponse meusDados(Long usuarioId) {
 		Usuario usuario = buscar(usuarioId);
 		Conta conta = contaDe(usuarioId);
 		return new MeusDadosResponse(Instant.now(relogio).truncatedTo(ChronoUnit.SECONDS), usuario.getCriadoEm(),
-				responder(usuario), ContaResponse.de(conta), extrato.historicoCompleto(conta.getId()));
+				responder(usuario), fotos.findById(usuarioId).map(FotoPerfil::getConteudo).orElse(null),
+				ContaResponse.de(conta), extrato.historicoCompleto(conta.getId()));
 	}
 
 	private PerfilResponse responder(Usuario usuario) {

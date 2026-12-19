@@ -28,6 +28,12 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  servlet:
+    multipart:
+      # Único upload da API: a foto de perfil. O front já manda a imagem reduzida, com algumas dezenas de KB.
+      max-file-size: 2MB
+      max-request-size: 3MB
+
   mvc:
     # Erros do próprio Spring MVC também saem no formato ProblemDetail (RFC 9457).
     problemdetails:

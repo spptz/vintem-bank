@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { useFoto } from '../auth/useFoto'
 import { Avatar } from '../components/Avatar'
 import { IconeExtrato, IconeInicio, IconeSair, IconeTransferir } from '../components/Icones'
 import { Logo } from '../components/Logo'
@@ -18,6 +19,7 @@ const itens = [
  */
 export function LayoutApp() {
   const { estado, sair } = useAuth()
+  const foto = useFoto()
   const [saindo, setSaindo] = useState(false)
   const nome = estado.fase === 'autenticado' ? estado.usuario.nome : ''
 
@@ -59,7 +61,7 @@ export function LayoutApp() {
               }`
             }
           >
-            <Avatar nome={nome} className="size-9 text-sm" />
+            <Avatar nome={nome} foto={foto} className="size-9 text-sm" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium" title={nome}>
                 {nome}

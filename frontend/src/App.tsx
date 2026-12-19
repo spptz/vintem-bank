@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
+import { FotoProvider } from './auth/FotoProvider'
 import { RotaProtegida, SomenteVisitante } from './auth/Guardas'
 import { LayoutAcesso } from './layouts/LayoutAcesso'
 import { LayoutApp } from './layouts/LayoutApp'
@@ -23,29 +24,31 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route element={<SomenteVisitante />}>
-            <Route element={<LayoutAcesso />}>
-              <Route path="/entrar" element={<Entrar />} />
-              <Route path="/cadastro" element={<Cadastro />} />
+        <FotoProvider>
+          <Routes>
+            <Route element={<SomenteVisitante />}>
+              <Route element={<LayoutAcesso />}>
+                <Route path="/entrar" element={<Entrar />} />
+                <Route path="/cadastro" element={<Cadastro />} />
+              </Route>
             </Route>
-          </Route>
 
-          <Route element={<RotaProtegida />}>
-            <Route element={<LayoutApp />}>
-              <Route path="/" element={<Inicio />} />
-              <Route path="/extrato" element={<Extrato />} />
-              <Route path="/comprovantes/:id" element={<Comprovante />} />
-              <Route path="/transferir" element={<Movimentar />} />
-              <Route path="/perfil" element={<Perfil />} />
-              <Route path="/perfil/dados" element={<DadosPessoais />} />
-              <Route path="/perfil/seguranca" element={<Seguranca />} />
-              <Route path="/perfil/privacidade" element={<Privacidade />} />
+            <Route element={<RotaProtegida />}>
+              <Route element={<LayoutApp />}>
+                <Route path="/" element={<Inicio />} />
+                <Route path="/extrato" element={<Extrato />} />
+                <Route path="/comprovantes/:id" element={<Comprovante />} />
+                <Route path="/transferir" element={<Movimentar />} />
+                <Route path="/perfil" element={<Perfil />} />
+                <Route path="/perfil/dados" element={<DadosPessoais />} />
+                <Route path="/perfil/seguranca" element={<Seguranca />} />
+                <Route path="/perfil/privacidade" element={<Privacidade />} />
+              </Route>
             </Route>
-          </Route>
 
-          <Route path="*" element={<NaoEncontrada />} />
-        </Routes>
+            <Route path="*" element={<NaoEncontrada />} />
+          </Routes>
+        </FotoProvider>
       </AuthProvider>
     </BrowserRouter>
   )
