@@ -63,6 +63,9 @@ jobs:
     env:
       # Cada versão leva o código do commit, o que permite voltar a uma anterior.
       VERSAO: ${{ github.sha }}
+      # A máquina do GitHub já usa a porta 443 para outra coisa.
+      PORTA_HTTP: 18080
+      PORTA_HTTPS: 18443
       COMPOSE: docker compose -f docker-compose.prod.yml --env-file .env.prod
     steps:
       - uses: actions/checkout@v7
@@ -95,4 +98,7 @@ jobs:
           USUARIO: ${{ github.actor }}
       - name: Show logs on failure
         if: failure()
-        run: $COMPOSE logs --tail 100
+        run: |
+          $COMPOSE logs --tail 100
+          echo "--- ports in use on this machine"
+          sudo ss -tulpn

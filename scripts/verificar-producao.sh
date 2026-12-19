@@ -12,7 +12,10 @@ falhas=0
 
 # Em *.localhost o certificado é feito pelo próprio Caddy, e o curl não o conhece. Num domínio real, ele é conferido.
 OPCOES=(-sS --max-time 20)
-[[ "$HOST" == *localhost ]] && OPCOES+=(-k --resolve "$HOST:443:127.0.0.1" --resolve "$HOST:80:127.0.0.1")
+# --connect-to muda só a porta em que o curl conecta: para o site, o endereço continua sendo o normal.
+[[ "$HOST" == *localhost ]] && OPCOES+=(-k
+	--connect-to "$HOST:443:127.0.0.1:${PORTA_HTTPS:-443}"
+	--connect-to "$HOST:80:127.0.0.1:${PORTA_HTTP:-80}")
 
 conferir() { # descrição, esperado (regex), recebido
 	if grep -qiE -- "$2" <<<"$3"; then

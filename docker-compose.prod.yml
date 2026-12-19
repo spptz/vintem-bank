@@ -13,10 +13,11 @@ services:
     build: ./frontend
     restart: unless-stopped
     # As únicas portas abertas para fora. A API e o banco não têm "ports": só são alcançados por aqui.
+    # PORTA_HTTP e PORTA_HTTPS servem só para testar numa máquina em que a 80 ou a 443 já estejam ocupadas.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp" # HTTP/3
+      - "${PORTA_HTTP:-80}:80"
+      - "${PORTA_HTTPS:-443}:443"
+      - "${PORTA_HTTPS:-443}:443/udp" # HTTP/3
     environment:
       DOMINIO: ${DOMINIO:-vintem.localhost}
     volumes:
