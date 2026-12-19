@@ -8,6 +8,8 @@ name: vintem-prod
 
 services:
   web:
+    # No servidor, a imagem vem pronta do GitHub. No computador, "--build" a constrói a partir do código.
+    image: ghcr.io/spptz/vintem-bank-web:${VERSAO:-latest}
     build: ./frontend
     restart: unless-stopped
     # As únicas portas abertas para fora. A API e o banco não têm "ports": só são alcançados por aqui.
@@ -31,6 +33,7 @@ services:
     mem_limit: 96m
 
   api:
+    image: ghcr.io/spptz/vintem-bank-api:${VERSAO:-latest}
     build: ./backend
     restart: unless-stopped
     environment:

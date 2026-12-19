@@ -107,6 +107,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Content-Security-Policy rígida:** tudo é proibido, e só os arquivos do próprio site são liberados, sem `unsafe-inline`. Um script injetado não roda, e não há para onde mandar dados roubados.
 - **Containers com o mínimo de privilégio:** a API roda sem ser root, com disco somente leitura e sem capacidades do Linux. A imagem final não tem compilador nem código-fonte.
 - **Cabe num servidor de 1 GB:** cada container tem limite de memória, com MySQL e JVM ajustados para isso. Os três juntos usam cerca de 650 MB.
+- **Backup que foi restaurado de verdade:** uma cópia diária, guardada por 7 dias. A restauração foi testada estragando o banco de propósito, e um arquivo danificado é recusado antes de mexer em qualquer coisa. Limite conhecido: as cópias ficam na mesma máquina.
 - **Cada push é conferido do zero:** o GitHub Actions roda os testes, constrói as imagens, sobe o sistema inteiro numa máquina limpa e confere de fora redirecionamento, cabeçalhos, cookies e um cadastro completo. Esse script pegou um erro real durante o desenvolvimento: o endpoint de saúde estava acessível pela internet.
 
 ### Organização da API
@@ -226,7 +227,7 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 vintem-bank/
 ├── backend/             API em Java com Spring Boot
 ├── frontend/            Interface em React com TypeScript (Vite, Tailwind CSS)
-├── scripts/             Conferência do site publicado
+├── scripts/             Instalação do servidor, atualização, backup e conferência do site
 ├── docker-compose.yml   MySQL para desenvolvimento
 ├── docker-compose.prod.yml  O sistema inteiro, como em produção
 ├── README.md            Este documento, em inglês
@@ -291,6 +292,18 @@ Abra `https://vintem.localhost`. O navegador avisa sobre o certificado porque, n
 ```bash
 bash scripts/verificar-producao.sh https://vintem.localhost --completo
 ```
+
+### Num servidor
+
+Num Ubuntu novo, com as portas 80 e 443 abertas e um domínio apontando para ele:
+
+```bash
+git clone https://github.com/spptz/vintem-bank.git && cd vintem-bank
+bash scripts/servidor/preparar.sh seu-dominio.com   # Docker, swap, segredos e backup diário
+bash scripts/servidor/atualizar.sh                  # baixa a última versão e sobe o site
+```
+
+O servidor não compila nada: ele baixa as imagens que o GitHub Actions acabou de testar. Rode `atualizar.sh` de novo a cada versão; ele faz um backup do banco antes. `VERSAO=<commit>` volta a uma versão anterior, e `restaurar.sh` recupera um backup.
 
 ### Testes
 

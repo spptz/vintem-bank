@@ -109,6 +109,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Strict Content-Security-Policy:** everything is denied, then only the site's own files are allowed, with no `unsafe-inline`. An injected script doesn't run, and there is nowhere to send stolen data.
 - **Containers with the least privilege:** the API runs as a non-root user, on a read-only disk and with no Linux capabilities. The final image has no compiler or source code.
 - **Fits a 1 GB server:** memory is capped per container, with MySQL and the JVM tuned for it. The three containers together use about 650 MB.
+- **Backups that were actually restored:** a daily copy keeps 7 days. The restore was tested by corrupting the database on purpose, and a damaged backup file is rejected before anything is touched. Known limitation: the copies live on the same machine.
 - **Every push is checked from scratch:** GitHub Actions runs the tests, builds the images, starts the whole system on a clean machine and checks redirects, headers, cookies and a full sign-up from the outside. That script caught a real mistake during development: the health endpoint was reachable from the internet.
 
 ### API design
@@ -228,7 +229,7 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 vintem-bank/
 ├── backend/             Java API with Spring Boot
 ├── frontend/            React + TypeScript UI (Vite, Tailwind CSS)
-├── scripts/             Checks for the deployed site
+├── scripts/             Server setup, updates, backups and checks for the deployed site
 ├── docker-compose.yml   MySQL for development
 ├── docker-compose.prod.yml  The whole system, as in production
 ├── README.md            This document, in English
@@ -293,6 +294,18 @@ Open `https://vintem.localhost`. The browser warns about the certificate because
 ```bash
 bash scripts/verificar-producao.sh https://vintem.localhost --completo
 ```
+
+### On a server
+
+On a fresh Ubuntu server, with ports 80 and 443 open and a domain pointing to it:
+
+```bash
+git clone https://github.com/spptz/vintem-bank.git && cd vintem-bank
+bash scripts/servidor/preparar.sh your-domain.com   # Docker, swap, secrets and daily backup
+bash scripts/servidor/atualizar.sh                  # downloads the latest version and starts it
+```
+
+The server never compiles anything: it downloads the images GitHub Actions has just tested. Run `atualizar.sh` again for each new version; it backs up the database first. `VERSAO=<commit>` goes back to an earlier version, and `restaurar.sh` restores a backup.
 
 ### Tests
 

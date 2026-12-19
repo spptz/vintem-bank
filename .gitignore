@@ -4,6 +4,9 @@
 !.env.example
 !.env.prod.example
 
+# Cópias do banco feitas no servidor
+backups/
+
 # Java
 target/
 *.class

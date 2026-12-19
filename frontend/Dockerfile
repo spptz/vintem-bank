@@ -16,3 +16,6 @@ RUN npm run build
 FROM caddy:2
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
+
+# Liga a imagem ao repositório na página do GitHub.
+LABEL org.opencontainers.image.source=https://github.com/spptz/vintem-bank

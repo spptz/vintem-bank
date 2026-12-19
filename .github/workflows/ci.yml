@@ -57,7 +57,12 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # para publicar as imagens
     env:
+      # Cada versão leva o código do commit, o que permite voltar a uma anterior.
+      VERSAO: ${{ github.sha }}
       COMPOSE: docker compose -f docker-compose.prod.yml --env-file .env.prod
     steps:
       - uses: actions/checkout@v7
@@ -74,6 +79,20 @@ jobs:
         run: $COMPOSE up -d --build --wait --wait-timeout 300
       - name: Check the running site
         run: bash scripts/verificar-producao.sh https://vintem.localhost --completo
+      # Publica exatamente as imagens que acabaram de ser testadas, e só a partir da main.
+      - name: Publish images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
+          for parte in api web; do
+            imagem="ghcr.io/spptz/vintem-bank-$parte"
+            docker tag "$imagem:$VERSAO" "$imagem:latest"
+            docker push --quiet "$imagem:$VERSAO"
+            docker push --quiet "$imagem:latest"
+          done
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          USUARIO: ${{ github.actor }}
       - name: Show logs on failure
         if: failure()
         run: $COMPOSE logs --tail 100

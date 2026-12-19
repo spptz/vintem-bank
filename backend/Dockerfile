@@ -29,6 +29,9 @@ COPY --from=build /app/extraido/spring-boot-loader/ ./
 COPY --from=build /app/extraido/snapshot-dependencies/ ./
 COPY --from=build /app/extraido/application/ ./
 
+# Liga a imagem ao repositório na página do GitHub.
+LABEL org.opencontainers.image.source=https://github.com/spptz/vintem-bank
+
 USER vintem
 EXPOSE 8080
 
