@@ -42,11 +42,12 @@ public class SegurancaDaContaService {
 	private final TentativasDeSenha tentativas;
 	private final SessaoService sessoes;
 	private final NotificacaoService notificacoes;
+	private final PushService push;
 
 	public SegurancaDaContaService(UsuarioRepository usuarios, ContaRepository contas,
 			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ContatoRepository contatos,
 			CategoriaRepository categorias, PasswordEncoder passwordEncoder, TentativasDeSenha tentativas, SessaoService sessoes,
-			NotificacaoService notificacoes) {
+			NotificacaoService notificacoes, PushService push) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.fotos = fotos;
@@ -57,6 +58,7 @@ public class SegurancaDaContaService {
 		this.tentativas = tentativas;
 		this.sessoes = sessoes;
 		this.notificacoes = notificacoes;
+		this.push = push;
 	}
 
 	/**
@@ -109,6 +111,7 @@ public class SegurancaDaContaService {
 		contatos.deleteByContaId(conta.getId());
 		categorias.apagarDaConta(conta.getId());
 		notificacoes.apagarDaConta(conta.getId());
+		push.apagarDaConta(conta.getId());
 		sessoes.encerrarTodas(usuarioId);
 		log.info("Conta encerrada: usuário {}, conta {}", usuarioId, conta.getId());
 	}

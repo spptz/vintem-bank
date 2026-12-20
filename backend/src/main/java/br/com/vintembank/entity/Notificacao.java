@@ -57,6 +57,10 @@ public class Notificacao {
 	@Column(name = "lida_em")
 	private Instant lidaEm;
 
+	/** Ainda falta enviar aos aparelhos (Web Push). Todo aviso novo começa assim. */
+	@Column(name = "push_pendente", nullable = false)
+	private boolean pushPendente = true;
+
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Notificacao() {
 	}

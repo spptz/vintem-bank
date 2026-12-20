@@ -55,9 +55,10 @@ export async function requisitar<T>(caminho: string, opcoes: OpcoesDeRequisicao 
   }
 
   if (resposta.ok) {
-    if (resposta.status === 204) return undefined as T
     if (resposta.headers.get('Content-Type')?.startsWith('image/')) return (await resposta.blob()) as T
-    return (await resposta.json()) as T
+    // Sem corpo (204, ou um 201 que só confirma): não há JSON para ler.
+    const texto = await resposta.text()
+    return (texto ? JSON.parse(texto) : undefined) as T
   }
   throw await erroDaResposta(resposta)
 }

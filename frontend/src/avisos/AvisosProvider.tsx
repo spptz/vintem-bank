@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/useAuth'
+import { aoPedirAtualizacao } from '../util/atualizar'
 import { AvisosContext } from './useAvisos'
 
 /** De quanto em quanto tempo o site pergunta se chegou algo novo. */
@@ -34,10 +35,15 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
     checar()
     const intervalo = setInterval(checar, INTERVALO)
     document.addEventListener('visibilitychange', checar)
+    // Chegou um push (o service worker avisa): confere na hora.
+    navigator.serviceWorker?.addEventListener('message', checar)
+    const pararDeOuvir = aoPedirAtualizacao(checar)
     // Limpeza: ao sair do site logado, o React para o relógio e remove o ouvinte.
     return () => {
       clearInterval(intervalo)
       document.removeEventListener('visibilitychange', checar)
+      navigator.serviceWorker?.removeEventListener('message', checar)
+      pararDeOuvir()
       controle?.abort()
     }
   }, [requisitarSemRenovar])

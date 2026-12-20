@@ -99,6 +99,14 @@ vintem:
   notificacoes:
     # Os avisos do sininho mais antigos do que isto são apagados toda madrugada.
     guardar-por: 90d
+  push:
+    # Avisos no celular e no computador. Sem as chaves, ficam desligados (gere com scripts/gerar-chaves-push.mjs).
+    chave-publica: ${VAPID_CHAVE_PUBLICA:}
+    chave-privada: ${VAPID_CHAVE_PRIVADA:}
+    contato: ${VAPID_CONTATO:https://vintem-bank.northcentralus.cloudapp.azure.com}
+    exigir-https: true
+    # Os únicos para quem o servidor envia: Apple, Google (Chrome, Android), Mozilla e Microsoft (Edge).
+    servicos: [push.apple.com, fcm.googleapis.com, push.services.mozilla.com, notify.windows.com]
 
 springdoc:
   swagger-ui:

@@ -117,6 +117,12 @@ export const IconeResumo = (p: P) => (
   </Icone>
 )
 
+export const IconeAtualizar = (p: P) => (
+  <Icone {...p}>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" />
+  </Icone>
+)
+
 export const IconeSino = (p: P) => (
   <Icone {...p}>
     <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />

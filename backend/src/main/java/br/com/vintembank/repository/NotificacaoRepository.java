@@ -1,6 +1,8 @@
 package br.com.vintembank.repository;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -49,6 +51,30 @@ public interface NotificacaoRepository extends Repository<Notificacao, Long> {
 	@Modifying
 	@Query("delete from Notificacao n where n.apareceEm < :limite")
 	int apagarAnterioresA(@Param("limite") Instant limite);
+
+	/**
+	 * Os ids dos avisos que já podem ir para os aparelhos, travados para esta transação. SKIP LOCKED pula os
+	 * que outra rodada já pegou, em vez de esperar por eles: cada aviso é enviado uma vez só.
+	 */
+	@Query(nativeQuery = true, value = """
+			SELECT id FROM notificacao WHERE push_pendente AND aparece_em <= :agora
+			ORDER BY id LIMIT :quantos FOR UPDATE SKIP LOCKED""")
+	List<Long> reservarParaPush(@Param("agora") Instant agora, @Param("quantos") int quantos);
+
+	@Modifying
+	@Query("update Notificacao n set n.pushPendente = false where n.id in :ids")
+	void marcarPushFeito(@Param("ids") Collection<Long> ids);
+
+	@Query("""
+			select new br.com.vintembank.repository.LinhaParaPush(
+				n.conta.id, n.id, n.tipo, n.valor, n.detalhe, n.apareceEm, t.id, t.valor, t.viaPix, titular.nome)
+			from Notificacao n
+				left join n.transacao t
+				left join t.contaOrigem origem
+				left join origem.usuario titular
+			where n.id in :ids
+			order by n.id""")
+	List<LinhaParaPush> paraPush(@Param("ids") Collection<Long> ids);
 
 	@Modifying
 	@Query("delete from Notificacao n where n.conta.id = :contaId")

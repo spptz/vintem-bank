@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ErroDaApi, requisitar, type OpcoesDeRequisicao } from '../api/cliente'
 import type { AuthResponse, CadastroRequest, LoginRequest, Usuario } from '../api/tipos'
+import { desligarAoSair } from '../util/push'
 import { AuthContext, type EstadoDaSessao, type ValorDaAuth } from './contexto'
 
 const AVISO_SESSAO_ENCERRADA = 'Sua sessão terminou. Entre de novo para continuar.'
@@ -73,15 +74,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [aplicar],
   )
 
-  const sair = useCallback(async () => {
-    try {
-      await requisitar<void>('/auth/logout', { method: 'POST' })
-    } catch {
-      // Mesmo sem resposta do servidor, a sessão local acaba aqui.
-    }
-    encerrarLocalmente()
-  }, [encerrarLocalmente])
-
   const requisitarAutenticado = useCallback(
     async <T,>(caminho: string, opcoes: OpcoesDeRequisicao = {}): Promise<T> => {
       try {
@@ -103,6 +95,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [aplicar, renovar, encerrarLocalmente],
   )
 
+  const sair = useCallback(async () => {
+    // Antes de sair: este aparelho para de receber os avisos desta conta.
+    await desligarAoSair(requisitarAutenticado)
+    try {
+      await requisitar<void>('/auth/logout', { method: 'POST' })
+    } catch {
+      // Mesmo sem resposta do servidor, a sessão local acaba aqui.
+    }
+    encerrarLocalmente()
+  }, [encerrarLocalmente, requisitarAutenticado])
+
   const requisitarSemRenovar = useCallback(
     <T,>(caminho: string, opcoes: OpcoesDeRequisicao = {}): Promise<T> =>
       requisitar<T>(caminho, { ...opcoes, token: token.current ?? undefined }),
@@ -112,6 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const encerrarConta = useCallback(
     async (senha: string) => {
       await requisitarAutenticado<void>('/auth/encerrar-conta', { method: 'POST', corpo: { senha } })
+      // O servidor já apagou as inscrições; aqui o navegador também esquece a dele.
+      await desligarAoSair(async <T,>() => undefined as T)
       encerrarLocalmente('Sua conta foi encerrada. Obrigado por usar o Vintém Bank.')
     },
     [requisitarAutenticado, encerrarLocalmente],

@@ -41,7 +41,7 @@ export default function App() {
                 <Route path="/" element={<Inicio />} />
                 <Route path="/extrato" element={<Extrato />} />
                 <Route path="/resumo" element={<Resumo />} />
-                <Route path="/avisos" element={<Avisos />} />
+                <Route path="/notificacoes" element={<Avisos />} />
                 <Route path="/comprovantes/:id" element={<Comprovante />} />
                 <Route path="/transferir" element={<Movimentar />} />
                 <Route path="/perfil" element={<Perfil />} />

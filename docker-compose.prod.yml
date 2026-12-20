@@ -45,6 +45,10 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env.prod}
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env.prod}
       JWT_EXPIRACAO: ${JWT_EXPIRACAO:-10m}
+      # Avisos no celular. Opcionais: sem eles, o push fica desligado e o resto funciona.
+      VAPID_CHAVE_PUBLICA: ${VAPID_CHAVE_PUBLICA:-}
+      VAPID_CHAVE_PRIVADA: ${VAPID_CHAVE_PRIVADA:-}
+      VAPID_CONTATO: https://${DOMINIO:-vintem.localhost}
       # Quem recebe o HTTPS é o Caddy. Com isto, a API sabe que o acesso original era seguro.
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       # Cabe numa máquina de 1 GB: memória limitada e o coletor de lixo mais econômico.

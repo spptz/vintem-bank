@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 377 automated tests.
+**Status:** live, with 405 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -75,6 +75,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Summary dashboard, by month or year: spending by category, money in and out, balance over time and who you sent the most to
 - [x] Private category on transfers and Pix, with a statement filter
 - [x] Notifications: received money and security changes, with a "Wasn't you?" shortcut
+- [x] Push notifications on phone and computer, even with the site closed (Web Push)
 - [ ] Admin panel, with refunds
 
 ## Technical decisions
@@ -133,6 +134,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **A notice is part of the operation:** it is written in the same database transaction as the transfer, login or password change that caused it, so it can't announce something that was rolled back. The methods that create notices refuse to run outside a transaction.
 - **Notices with a future date:** a limit increase takes 24 hours. Its "now in effect" notice is written at request time, dated for the next day and hidden until then, so no job has to wake up to send it. Cancelling the increase deletes it.
 - **Little is kept about logins:** the notice says "Chrome on Windows", never the IP address or the raw User-Agent, and everything is deleted after 90 days.
+- **Web Push without a library:** the RFC 8291 encryption and the VAPID signature use only what ships with Java 21, and a test checks the result against the RFC's own example, byte for byte. Another test plays the phone: a fake push service receives the message, and the test decrypts it.
+- **The server only calls push services it knows:** the address comes from the browser, so without an allowlist (Apple, Google, Mozilla, Microsoft, HTTPS only) anyone could make the server send requests wherever they wanted (SSRF).
+- **Pushes go out after the commit:** in another thread, so a transfer never waits for Apple. A rolled-back transfer never reaches the phone, and `SKIP LOCKED` keeps two senders from delivering the same notice twice.
 - **Charts without a library:** they are HTML, CSS and SVG. Each month is a real button, and the balance line is driven by a native range input, so keyboard, touch and screen readers work. Category colors can be told apart in any combination, including with color blindness, and every chart has its numbers in text.
 - **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
 - **Known limitation:** page-number pagination needs a total count. That's fast for a personal account; at larger scale, the next step would be cursor-based pagination.
@@ -307,6 +311,8 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `GET` | `/notificacoes` | Notices from the last 90 days, 20 per page |
 | `GET` | `/notificacoes/nao-lidas` | Number of unread notices |
 | `PUT` | `/notificacoes/lidas` | Mark as read up to a given notice |
+| `GET` | `/push/chave-publica` | VAPID key for the browser to subscribe |
+| `POST` `DELETE` | `/push/inscricoes` | Turns notifications on or off for this device |
 | `GET` `POST` | `/contatos` | Saved contacts and recent recipients; saves a contact |
 | `PUT` `DELETE` | `/contatos/{id}` | Renames or removes a contact |
 | `GET` | `/limites` | Current limit, how much was used and how much is left |
@@ -346,6 +352,8 @@ vintem-bank/
    ```
 
    To generate a random `JWT_SECRET`: `openssl rand -base64 48`
+
+   Phone notifications are optional. To turn them on, generate the keys with `node scripts/gerar-chaves-push.mjs` and paste both lines into `.env`.
 
 2. Start MySQL:
 
@@ -406,7 +414,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 377 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 405 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 

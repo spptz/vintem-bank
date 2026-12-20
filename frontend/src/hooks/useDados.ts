@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErroDaApi } from '../api/cliente'
+import { aoPedirAtualizacao } from '../util/atualizar'
 
 interface Resultado<T> {
   dados?: T
@@ -45,6 +46,9 @@ export function useDados<T>(buscar: (sinal: AbortSignal) => Promise<T>) {
   }, [buscar, tentativa])
 
   const recarregar = useCallback(() => setTentativa((t) => t + 1), [])
+
+  // Puxar para atualizar (ou voltar ao app depois de um tempo): toda tela aberta busca os dados de novo.
+  useEffect(() => aoPedirAtualizacao(recarregar), [recarregar])
 
   const carregando = resultado.busca !== buscar || resultado.tentativa !== tentativa
   return {

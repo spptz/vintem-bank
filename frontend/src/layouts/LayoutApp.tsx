@@ -8,13 +8,14 @@ import { useAvisos } from '../avisos/useAvisos'
 import { IconeExtrato, IconeInicio, IconeResumo, IconeSair, IconeSino, IconeTransferir } from '../components/Icones'
 import { LimiteDeErro } from '../components/LimiteDeErro'
 import { Logo } from '../components/Logo'
+import { PuxarParaAtualizar } from '../components/PuxarParaAtualizar'
 
 const itens = [
   { para: '/', rotulo: 'Início', Icone: IconeInicio },
   { para: '/extrato', rotulo: 'Extrato', Icone: IconeExtrato },
   { para: '/resumo', rotulo: 'Resumo', Icone: IconeResumo },
   { para: '/transferir', rotulo: 'Transferir', Icone: IconeTransferir },
-  { para: '/avisos', rotulo: 'Avisos', Icone: IconeSino },
+  { para: '/notificacoes', rotulo: 'Notificações', Icone: IconeSino },
 ]
 
 /**
@@ -22,10 +23,11 @@ const itens = [
  * NavLink é um Link que sabe se aponta para a página atual (isActive),
  * o que usamos para destacar o item e para o aria-current dos leitores de tela.
  */
-/** O AvisosProvider só existe aqui dentro: quem não está logado não tem por que checar avisos. */
+/** O AvisosProvider só existe aqui dentro: quem não está logado não tem por que checar notificações. */
 export function LayoutApp() {
   return (
     <AvisosProvider>
+      <PuxarParaAtualizar />
       <Moldura />
     </AvisosProvider>
   )
@@ -34,7 +36,7 @@ export function LayoutApp() {
 /** Ícone do menu com o número de não lidas por cima, quando é o item de avisos. */
 function IconeDoItem({ para, Icone, className }: { para: string; Icone: (typeof itens)[number]['Icone']; className?: string }) {
   const { naoLidas } = useAvisos()
-  const numero = para === '/avisos' && naoLidas > 0 ? (naoLidas > 99 ? '99+' : String(naoLidas)) : null
+  const numero = para === '/notificacoes' && naoLidas > 0 ? (naoLidas > 99 ? '99+' : String(naoLidas)) : null
   return (
     <span className="relative">
       <Icone className={className} />
@@ -47,13 +49,13 @@ function IconeDoItem({ para, Icone, className }: { para: string; Icone: (typeof 
   )
 }
 
-/** Para o leitor de tela: "Avisos, 2 não lidos". O número por cima do ícone é só visual. */
+/** Para o leitor de tela: "Notificações, 2 não lidas". O número por cima do ícone é só visual. */
 function RotuloDoItem({ para, rotulo }: { para: string; rotulo: string }) {
   const { naoLidas } = useAvisos()
   return (
     <>
       {rotulo}
-      {para === '/avisos' && naoLidas > 0 && <span className="sr-only">, {naoLidas} {naoLidas === 1 ? 'não lido' : 'não lidos'}</span>}
+      {para === '/notificacoes' && naoLidas > 0 && <span className="sr-only">, {naoLidas} {naoLidas === 1 ? 'não lida' : 'não lidas'}</span>}
     </>
   )
 }
@@ -146,7 +148,7 @@ function Moldura() {
             to={para}
             end
             className={({ isActive }) =>
-              `flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium ${
+              `flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium tracking-tight min-[360px]:text-xs min-[360px]:tracking-normal ${
                 isActive ? 'text-azul' : 'text-tinta-suave'
               }`
             }

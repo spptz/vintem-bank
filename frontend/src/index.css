@@ -25,6 +25,13 @@
 }
 
 @layer base {
+  /* Sem o "quique" nas pontas da página: ele mostrava o fundo claro por trás. Quem atualiza ao puxar é o
+     componente PuxarParaAtualizar. */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
   body {
     @apply bg-fundo font-sans text-tinta antialiased;
     /* No iPhone, o espaço do relógio e da bateria (e das laterais, deitado). Fora dele, tudo vale 0. */

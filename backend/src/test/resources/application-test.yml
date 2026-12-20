@@ -3,6 +3,12 @@ vintem:
   jwt:
     segredo: segredo-usado-apenas-nos-testes-automatizados-0123456789
   conta-de-demonstracao: false
+  # Um par de chaves só para os testes, e um serviço de push falso em http://localhost (PushTest).
+  push:
+    chave-publica: BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8
+    chave-privada: yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw
+    exigir-https: false
+    servicos: [push.apple.com, fcm.googleapis.com, localhost]
   # Todos os testes saem do mesmo endereço, então o limite atrapalharia. Ele é testado em LimitePorOrigemTest.
   limite-por-origem:
     falhas:

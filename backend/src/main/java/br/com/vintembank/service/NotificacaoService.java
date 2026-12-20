@@ -9,6 +9,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -51,14 +52,16 @@ public class NotificacaoService {
 	private final ContaRepository contas;
 	private final NotificacoesProperties regras;
 	private final DateTimeFormatter diaEHora;
+	private final ApplicationEventPublisher eventos;
 	private final Clock relogio;
 
 	public NotificacaoService(NotificacaoRepository notificacoes, ContaRepository contas,
-			NotificacoesProperties regras, VintemProperties geral, Clock relogio) {
+			NotificacoesProperties regras, VintemProperties geral, ApplicationEventPublisher eventos, Clock relogio) {
 		this.notificacoes = notificacoes;
 		this.contas = contas;
 		this.regras = regras;
 		this.diaEHora = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm").withZone(geral.fusoHorario());
+		this.eventos = eventos;
 		this.relogio = relogio;
 	}
 
@@ -67,6 +70,7 @@ public class NotificacaoService {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void dinheiroRecebido(Transacao transacao) {
 		notificacoes.save(Notificacao.dinheiroRecebido(transacao));
+		eventos.publishEvent(new NotificacaoCriada());
 	}
 
 	/** @param userAgent como o navegador se apresentou; pode ser null */
@@ -103,6 +107,7 @@ public class NotificacaoService {
 	public void aumentoDeLimitePedido(Conta conta, BigDecimal novoLimite, Instant valeEm) {
 		notificacoes.save(Notificacao.deSeguranca(conta, TipoNotificacao.AUMENTO_DE_LIMITE_PEDIDO, novoLimite,
 				diaEHora.format(valeEm), agora()));
+		eventos.publishEvent(new NotificacaoCriada()); // o do limite aumentado sai pela rodada de cada minuto
 		notificacoes.save(Notificacao.deSeguranca(conta, TipoNotificacao.LIMITE_AUMENTADO, novoLimite, null, valeEm));
 	}
 
@@ -114,6 +119,7 @@ public class NotificacaoService {
 
 	private void avisar(Conta conta, TipoNotificacao tipo, String detalhe) {
 		notificacoes.save(Notificacao.deSeguranca(conta, tipo, null, detalhe, agora()));
+		eventos.publishEvent(new NotificacaoCriada());
 	}
 
 	private static String nome(TipoChavePix tipo) {

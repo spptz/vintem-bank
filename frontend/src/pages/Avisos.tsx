@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import type { Notificacao, Notificacoes, TipoNotificacao } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { useAvisos } from '../avisos/useAvisos'
+import { AvisosNoAparelho } from '../components/AvisosNoAparelho'
 import { Botao } from '../components/Botao'
 import { IconeEntrada, IconeEscudo, IconeOlho, IconeOlhoFechado } from '../components/Icones'
 import { Spinner } from '../components/Spinner'
@@ -57,7 +58,7 @@ export function Avisos() {
   return (
     <div className="mx-auto max-w-2xl px-5 pt-8 sm:px-8 lg:px-0 lg:pt-2">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-semibold">Avisos</h1>
+        <h1 className="text-3xl font-semibold">Notificações</h1>
         <button
           type="button"
           onClick={() => setOculto((o) => !o)}
@@ -68,7 +69,9 @@ export function Avisos() {
           {oculto ? <IconeOlhoFechado /> : <IconeOlho />}
         </button>
       </div>
-      <p className="mt-1 text-sm text-tinta-suave">Os dos últimos 90 dias.</p>
+      <p className="mt-1 text-sm text-tinta-suave">As dos últimos 90 dias.</p>
+
+      <AvisosNoAparelho />
 
       <section className="mt-5 rounded-xl border border-borda bg-white" aria-busy={carregando}>
         {erro && !dados ? (
@@ -81,11 +84,11 @@ export function Avisos() {
         ) : !dados ? (
           <div className="flex justify-center py-12 text-azul" role="status">
             <Spinner className="size-6" />
-            <span className="sr-only">Carregando avisos…</span>
+            <span className="sr-only">Carregando notificações…</span>
           </div>
         ) : itens.length === 0 ? (
           <div className="px-6 py-10 text-center">
-            <p className="font-medium">Nenhum aviso por aqui</p>
+            <p className="font-medium">Nenhuma notificação por aqui</p>
             <p className="mt-1 text-sm text-tinta-suave">
               Quando chegar dinheiro ou algo mudar na segurança da conta, você fica sabendo aqui.
             </p>
@@ -101,7 +104,7 @@ export function Avisos() {
 
       {dados && pagina < dados.totalPaginas && (
         <Botao variante="secundario" onClick={verMais} carregando={carregando} className="mt-4 w-full">
-          Ver mais antigos
+          Ver mais antigas
         </Botao>
       )}
       {erro && dados && <p role="alert" className="mt-3 text-sm text-erro">{erro}</p>}
