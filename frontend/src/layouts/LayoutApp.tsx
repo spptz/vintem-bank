@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { useFoto } from '../auth/useFoto'
 import { Avatar } from '../components/Avatar'
-import { IconeExtrato, IconeInicio, IconeSair, IconeTransferir } from '../components/Icones'
+import { IconeExtrato, IconeInicio, IconeResumo, IconeSair, IconeTransferir } from '../components/Icones'
+import { LimiteDeErro } from '../components/LimiteDeErro'
 import { Logo } from '../components/Logo'
 
 const itens = [
   { para: '/', rotulo: 'Início', Icone: IconeInicio },
   { para: '/extrato', rotulo: 'Extrato', Icone: IconeExtrato },
+  { para: '/resumo', rotulo: 'Resumo', Icone: IconeResumo },
   { para: '/transferir', rotulo: 'Transferir', Icone: IconeTransferir },
 ]
 
@@ -20,6 +22,7 @@ const itens = [
 export function LayoutApp() {
   const { estado, sair } = useAuth()
   const foto = useFoto()
+  const { pathname } = useLocation()
   const [saindo, setSaindo] = useState(false)
   const nome = estado.fase === 'autenticado' ? estado.usuario.nome : ''
 
@@ -83,7 +86,10 @@ export function LayoutApp() {
 
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:px-10 lg:py-8 lg:pb-8">
         <div className="mx-auto w-full max-w-4xl flex-1">
-          <Outlet />
+          {/* O menu fica de fora: se uma tela quebrar, dá para ir para outra. A key limpa o erro ao trocar. */}
+          <LimiteDeErro key={pathname}>
+            <Outlet />
+          </LimiteDeErro>
         </div>
         <p className="mx-auto mt-10 w-full max-w-4xl px-5 text-xs text-tinta-suave sm:px-8 lg:px-0">
           Vintém Bank, projeto de estudo. Todos os dados são fictícios.
@@ -93,7 +99,7 @@ export function LayoutApp() {
       {/* Celular: barra inferior */}
       <nav
         aria-label="Menu principal"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-borda bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-borda bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {itens.map(({ para, rotulo, Icone }) => (
           <NavLink

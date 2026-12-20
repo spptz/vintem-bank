@@ -92,7 +92,7 @@ public class PixController {
 
 		ResultadoIdempotente<ComprovanteTransferenciaResponse> resultado = transferenciaService.transferirPorPix(
 				usuarioId, pedido.tipo(), pedido.chave(), pedido.contaConfirmada(), pedido.valor(),
-				pedido.comentario(), ChaveIdempotencia.validar(chaveIdempotencia));
+				pedido.comentario(), pedido.categoria(), ChaveIdempotencia.validar(chaveIdempotencia));
 
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.header(ChaveIdempotencia.CABECALHO_REPETICAO, String.valueOf(resultado.repetido()))

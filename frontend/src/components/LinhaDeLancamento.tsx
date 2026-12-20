@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import type { ItemDoExtrato } from '../api/tipos'
+import { CATEGORIAS } from '../util/categorias'
 import { formatarMoeda, formatarMovimento } from '../util/formato'
 import { IconeEntrada, IconeSaida } from './Icones'
 
@@ -46,7 +47,10 @@ export function LinhaDeLancamento({ item, detalhe, oculto, mostrarSaldo = false 
               item.descricao
             )}
           </span>
-          <span className="block text-sm text-tinta-suave">{detalhe}</span>
+          <span className="block text-sm text-tinta-suave">
+            {detalhe}
+            {item.categoria && item.categoria !== 'OUTROS' && ` · ${CATEGORIAS[item.categoria].nome}`}
+          </span>
           {item.comentario && (
             <span className="mt-0.5 block truncate text-sm text-tinta-suave italic">“{item.comentario}”</span>
           )}

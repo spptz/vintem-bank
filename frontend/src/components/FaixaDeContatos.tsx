@@ -48,7 +48,8 @@ export function FaixaDeContatos({ contatos, contaEscolhida, aoEscolher, aoMudar 
         </ul>
       ) : (
         // Rola para o lado quando não cabe; -mx e px deixam os itens chegarem à borda da tela no celular.
-        <ul className="-mx-5 mt-2 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-0">
+        // relative: os textos sr-only são "absolute", e sem isto escapariam da faixa e alargariam a página.
+        <ul className="relative -mx-5 mt-2 flex gap-1 overflow-x-auto px-4 pb-1 sm:-mx-1 sm:px-0">
           {salvos.map(({ id, apelido, nome, conta }) => (
             <Atalho key={id} rotulo={apelido ?? nome} conta={conta} escolhido={conta === contaEscolhida} aoEscolher={aoEscolher} />
           ))}

@@ -3,6 +3,7 @@ package br.com.vintembank.dto;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.entity.TipoTransacao;
 import br.com.vintembank.entity.Transacao;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,10 +19,12 @@ public record ComprovanteTransferenciaResponse(
 		@Schema(description = "Data e hora da operação (UTC)") Instant dataHora,
 		@Schema(description = "true se o destino foi encontrado por uma chave Pix") boolean viaPix,
 		@Schema(description = "Recado de quem enviou; nulo se não houver", example = "Pizza de sexta") String comentario,
+		@Schema(description = "Só para quem enviou; nula para quem recebeu") Categoria categoria,
 		@Schema(description = "Quem enviou") TitularResponse origem,
 		@Schema(description = "Quem recebeu") TitularResponse destino) implements Comprovante {
 
-	public static ComprovanteTransferenciaResponse de(Transacao transacao) {
+	/** @param categoria a de quem enviou, ou null se quem está vendo é quem recebeu */
+	public static ComprovanteTransferenciaResponse de(Transacao transacao, Categoria categoria) {
 		return new ComprovanteTransferenciaResponse(
 				transacao.getId(),
 				transacao.getTipo(),
@@ -29,6 +32,7 @@ public record ComprovanteTransferenciaResponse(
 				transacao.getDataHora(),
 				transacao.isViaPix(),
 				transacao.getComentario(),
+				categoria,
 				TitularResponse.de(transacao.getContaOrigem()),
 				TitularResponse.de(transacao.getContaDestino()));
 	}

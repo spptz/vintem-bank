@@ -85,7 +85,7 @@ function EncerrarConta() {
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-tinta-suave">
         <li>Você não consegue mais entrar, e não dá para reabrir a conta.</li>
         <li>Não é possível abrir outra conta com o mesmo CPF.</li>
-        <li>Sua foto, suas chaves Pix e seus contatos são apagados. O histórico é mantido, porque também faz parte do extrato de outras pessoas.</li>
+        <li>Sua foto, suas chaves Pix, seus contatos e as categorias dos seus envios são apagados. O histórico é mantido, porque também faz parte do extrato de outras pessoas.</li>
       </ul>
 
       <div className="mt-5">

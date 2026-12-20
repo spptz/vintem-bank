@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.entity.TipoLancamento;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -32,7 +33,8 @@ public record ExtratoResponse(
 			@Schema(example = "250.00") BigDecimal valor,
 			@Schema(description = "Saldo logo depois deste lançamento", example = "750.00") BigDecimal saldoApos,
 			@Schema(description = "A outra pessoa da transferência; nulo em depósitos") Contraparte contraparte,
-			@Schema(description = "Recado de quem enviou; nulo se não houver") String comentario) {
+			@Schema(description = "Recado de quem enviou; nulo se não houver") String comentario,
+			@Schema(description = "A categoria que você deu; nula no que entrou") Categoria categoria) {
 	}
 
 	/** Só nome e conta: o CPF, mesmo mascarado, fica para o comprovante. */

@@ -2,6 +2,7 @@ package br.com.vintembank.dto;
 
 import java.math.BigDecimal;
 
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.util.Normalizacao;
 import br.com.vintembank.validacao.NumeroDeConta;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,7 +31,11 @@ public record TransferenciaRequest(
 
 		@Schema(description = "Opcional. Quem recebe também vê, e não dá para editar depois", example = "Pizza de sexta")
 		@Size(max = 140, message = "O comentário pode ter no máximo 140 caracteres.")
-		String comentario) {
+		String comentario,
+
+		@Schema(description = "Opcional, e só quem envia vê. Sem ela, conta como OUTROS. Dá para trocar depois",
+				example = "LAZER")
+		Categoria categoria) {
 
 	public TransferenciaRequest {
 		contaDestino = contaDestino == null ? null : contaDestino.strip();

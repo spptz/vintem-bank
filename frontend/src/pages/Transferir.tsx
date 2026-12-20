@@ -1,17 +1,21 @@
 import { useCallback, useRef, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { ErroDaApi } from '../api/cliente'
-import type { ComprovanteTransferencia, Conta, Contatos, Limites, Titular } from '../api/tipos'
+import type { Categoria, ComprovanteTransferencia, Conta, Contatos, Limites, Titular } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
 import { Botao } from '../components/Botao'
 import { CampoDinheiro } from '../components/CampoDinheiro'
+import { CampoSelecao } from '../components/CampoSelecao'
 import { CampoTexto } from '../components/CampoTexto'
 import { CartaoComprovante } from '../components/CartaoComprovante'
+import { EscolherCategoria } from '../components/EscolherCategoria'
 import { FaixaDeContatos } from '../components/FaixaDeContatos'
+import { OpcoesDeCategoria } from '../components/OpcoesDeCategoria'
 import { SaldoDisponivel } from '../components/SaldoDisponivel'
 import { SalvarContato } from '../components/SalvarContato'
 import { useDados } from '../hooks/useDados'
+import { CATEGORIAS, lerCategoria } from '../util/categorias'
 import { CHAVE_DE_DEMONSTRACAO, novaChaveDeIdempotencia } from '../util/conta'
 import { identificarDestino, NOME_DO_TIPO, type Destino } from '../util/destino'
 import { formatarMoeda } from '../util/formato'
@@ -26,9 +30,10 @@ interface Dados {
   tipoEscolhido?: Destino['tipo']
   centavos: number
   comentario: string
+  categoria: Categoria
 }
 
-const VAZIO: Dados = { destino: '', centavos: 0, comentario: '' }
+const VAZIO: Dados = { destino: '', centavos: 0, comentario: '', categoria: 'OUTROS' }
 
 /**
  * Em que passo do fluxo estamos. Cada passo carrega só o que precisa:
@@ -87,7 +92,7 @@ export function Transferir() {
   }
 
   function enviar({ destino, destinatario, chave }: Extract<Passo, { passo: 'confirmacao' }>) {
-    const comum = { valor: dados.centavos / 100, comentario: dados.comentario }
+    const comum = { valor: dados.centavos / 100, comentario: dados.comentario, categoria: dados.categoria }
     const [rota, corpo] =
       destino.tipo === 'CONTA'
         ? ['/transferencias', { ...comum, contaDestino: destinatario.conta }]
@@ -110,6 +115,7 @@ export function Transferir() {
           titulo={comprovante.viaPix ? 'Pix enviado' : 'Transferência feita'}
           sucesso
         />
+        {comprovante.categoria && <EscolherCategoria transacaoId={comprovante.transacaoId} inicial={comprovante.categoria} />}
         {salvarContato(comprovante.destino)}
         <div className="grid grid-cols-2 gap-3">
           <Botao variante="secundario" onClick={recomecar}>
@@ -134,6 +140,7 @@ export function Transferir() {
           viaPix={passo.destino.tipo !== 'CONTA'}
           valor={dados.centavos / 100}
           comentario={dados.comentario.trim()}
+          categoria={dados.categoria}
           aoVoltar={() => setPasso({ passo: 'formulario' })}
           aoConfirmar={async () => setPasso({ passo: 'comprovante', comprovante: await enviar(passo) })}
         />
@@ -350,6 +357,15 @@ function Formulario({ dados, saldo, limites, contatos, aoMudar, ...props }: Form
           dica={`Quem recebe também vê. ${comentario.length}/${MAXIMO_DO_COMENTARIO}`}
         />
 
+        <CampoSelecao
+          rotulo="Categoria (só você vê)"
+          name="categoria"
+          value={dados.categoria}
+          onChange={(e) => aoMudar({ categoria: lerCategoria(e.target.value) })}
+        >
+          <OpcoesDeCategoria />
+        </CampoSelecao>
+
         <Botao type="submit" carregando={buscando} className="mt-1 w-full">
           {buscando ? 'Buscando…' : 'Continuar'}
         </Botao>
@@ -365,11 +381,12 @@ interface ConfirmacaoProps {
   viaPix: boolean
   valor: number
   comentario: string
+  categoria: Categoria
   aoVoltar: () => void
   aoConfirmar: () => Promise<void>
 }
 
-function Confirmacao({ destinatario, viaPix, valor, comentario, aoVoltar, aoConfirmar }: ConfirmacaoProps) {
+function Confirmacao({ destinatario, viaPix, valor, comentario, categoria, aoVoltar, aoConfirmar }: ConfirmacaoProps) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   // useState só muda na próxima renderização; dois cliques no mesmo instante
@@ -403,6 +420,7 @@ function Confirmacao({ destinatario, viaPix, valor, comentario, aoVoltar, aoConf
           <Linha rotulo="Instituição" valor={destinatario.instituicao} />
           <Linha rotulo="Agência e conta" valor={`${destinatario.agencia} · ${destinatario.conta}`} />
           {comentario && <Linha rotulo="Comentário" valor={comentario} />}
+          {categoria !== 'OUTROS' && <Linha rotulo="Categoria" valor={CATEGORIAS[categoria].nome} />}
         </dl>
       </div>
 

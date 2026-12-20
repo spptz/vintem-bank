@@ -1,13 +1,15 @@
 import { useCallback, useState, type ReactNode, type SubmitEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import type { ExtratoResponse, ItemDoExtrato } from '../api/tipos'
+import type { Categoria, ExtratoResponse, ItemDoExtrato } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Alerta } from '../components/Alerta'
 import { Botao } from '../components/Botao'
 import { IconeOlho, IconeOlhoFechado } from '../components/Icones'
 import { LinhaDeLancamento } from '../components/LinhaDeLancamento'
+import { OpcoesDeCategoria } from '../components/OpcoesDeCategoria'
 import { useDados } from '../hooks/useDados'
 import { useSaldoOculto } from '../hooks/useSaldoOculto'
+import { lerCategoria } from '../util/categorias'
 import {
   diaEmBrasilia,
   formatarDia,
@@ -26,6 +28,8 @@ interface Filtro {
   fim: string
   /** Preenchido quando o período é um dos atalhos (7, 30 ou 90 dias). */
   dias?: number
+  /** Só o que saiu nesta categoria; sem ela, tudo. */
+  categoria?: Categoria
   pagina: number
 }
 
@@ -35,13 +39,14 @@ interface Filtro {
  */
 function lerFiltro(params: URLSearchParams, hoje: string): Filtro {
   const pagina = Math.max(1, Math.floor(Number(params.get('pagina'))) || 1)
+  const categoria = lerCategoria(params.get('categoria'))
   const inicio = params.get('inicio')
   const fim = params.get('fim')
-  if (inicio && fim && DATA.test(inicio) && DATA.test(fim)) return { inicio, fim, pagina }
+  if (inicio && fim && DATA.test(inicio) && DATA.test(fim)) return { inicio, fim, categoria, pagina }
 
   const pedido = Number(params.get('dias'))
   const dias = (ATALHOS as readonly number[]).includes(pedido) ? pedido : PADRAO
-  return { inicio: somarDias(hoje, -(dias - 1)), fim: hoje, dias, pagina }
+  return { inicio: somarDias(hoje, -(dias - 1)), fim: hoje, dias, categoria, pagina }
 }
 
 export function Extrato() {
@@ -53,23 +58,26 @@ export function Extrato() {
 
   const hoje = diaEmBrasilia()
   const filtro = lerFiltro(params, hoje)
-  const { inicio, fim, pagina } = filtro
+  const { inicio, fim, categoria, pagina } = filtro
   const personalizado = filtro.dias === undefined
 
   const buscar = useCallback(
     (sinal: AbortSignal) =>
-      requisitarAutenticado<ExtratoResponse>(`/extrato?inicio=${inicio}&fim=${fim}&pagina=${pagina}`, { signal: sinal }),
-    [requisitarAutenticado, inicio, fim, pagina],
+      requisitarAutenticado<ExtratoResponse>(
+        `/extrato?inicio=${inicio}&fim=${fim}&pagina=${pagina}${categoria ? `&categoria=${categoria}` : ''}`,
+        { signal: sinal },
+      ),
+    [requisitarAutenticado, inicio, fim, categoria, pagina],
   )
   const { dados, erro, carregando, recarregar } = useDados(buscar)
 
   function escolherAtalho(dias: number) {
     setEditandoPeriodo(false)
-    setParams(dias === PADRAO ? {} : { dias: String(dias) })
+    setParams({ ...(dias !== PADRAO && { dias: String(dias) }), ...(categoria && { categoria }) })
   }
 
   // Filtro diferente do padrão (30 dias)? Então vale oferecer o "Limpar filtro".
-  const filtroAlterado = personalizado || filtro.dias !== PADRAO
+  const filtroAlterado = personalizado || filtro.dias !== PADRAO || categoria !== undefined
 
   function limparFiltro() {
     setEditandoPeriodo(false)
@@ -80,7 +88,15 @@ export function Extrato() {
 
   function aplicarPeriodo(novoInicio: string, novoFim: string) {
     setEditandoPeriodo(false)
-    setParams({ inicio: novoInicio, fim: novoFim })
+    setParams({ inicio: novoInicio, fim: novoFim, ...(categoria && { categoria }) })
+  }
+
+  function escolherCategoria(nova: Categoria | undefined) {
+    const proximos = new URLSearchParams(params)
+    if (nova) proximos.set('categoria', nova)
+    else proximos.delete('categoria')
+    proximos.delete('pagina') // outra lista: recomeça da primeira página
+    setParams(proximos)
   }
 
   function irParaPagina(nova: number) {
@@ -116,6 +132,17 @@ export function Extrato() {
         <Chip ativo={editandoPeriodo || personalizado} onClick={() => setEditandoPeriodo((e) => !e)}>
           Personalizado
         </Chip>
+        <select
+          aria-label="Categoria"
+          value={categoria ?? ''}
+          onChange={(e) => escolherCategoria(lerCategoria(e.target.value))}
+          className={`h-9 rounded-full border bg-white px-3 text-sm font-medium ${
+            categoria ? 'border-azul text-azul' : 'border-borda text-tinta hover:border-tinta-suave/50'
+          }`}
+        >
+          <option value="">Todas as categorias</option>
+          <OpcoesDeCategoria />
+        </select>
       </div>
 
       {editandoPeriodo && (
@@ -289,7 +316,7 @@ function Vazio({ temItens, aoIrParaInicio }: { temItens: boolean; aoIrParaInicio
   return (
     <div className="px-5 py-10 text-center">
       <p className="font-medium">Nenhum lançamento neste período</p>
-      <p className="mt-1 text-sm text-tinta-suave">Tente um período maior.</p>
+      <p className="mt-1 text-sm text-tinta-suave">Tente um período maior ou outro filtro.</p>
     </div>
   )
 }

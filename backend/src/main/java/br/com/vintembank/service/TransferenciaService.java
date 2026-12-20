@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -14,12 +15,14 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.vintembank.dto.ComprovanteTransferenciaResponse;
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.entity.Conta;
 import br.com.vintembank.entity.Lancamento;
 import br.com.vintembank.entity.TipoChavePix;
 import br.com.vintembank.entity.Transacao;
 import br.com.vintembank.exception.ConflitoException;
 import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.repository.CategoriaRepository;
 import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.LancamentoRepository;
@@ -37,16 +40,18 @@ public class TransferenciaService {
 	private final LancamentoRepository lancamentos;
 	private final LimiteDeTransferencia limites;
 	private final ChavePixRepository chavesPix;
+	private final CategoriaRepository categorias;
 	private final Clock relogio;
 
 	public TransferenciaService(ContaRepository contas, TransacaoRepository transacoes,
 			LancamentoRepository lancamentos, LimiteDeTransferencia limites, ChavePixRepository chavesPix,
-			Clock relogio) {
+			CategoriaRepository categorias, Clock relogio) {
 		this.contas = contas;
 		this.transacoes = transacoes;
 		this.lancamentos = lancamentos;
 		this.limites = limites;
 		this.chavesPix = chavesPix;
+		this.categorias = categorias;
 		this.relogio = relogio;
 	}
 
@@ -62,8 +67,8 @@ public class TransferenciaService {
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ResultadoIdempotente<ComprovanteTransferenciaResponse> transferir(Long usuarioId, String numeroDestino,
-			BigDecimal valorPedido, String comentario, String chaveIdempotencia) {
-		return executar(usuarioId, numeroDestino, valorPedido, comentario, chaveIdempotencia, null);
+			BigDecimal valorPedido, String comentario, Categoria categoria, String chaveIdempotencia) {
+		return executar(usuarioId, numeroDestino, valorPedido, comentario, categoria, chaveIdempotencia, null);
 	}
 
 	/**
@@ -76,17 +81,20 @@ public class TransferenciaService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public ResultadoIdempotente<ComprovanteTransferenciaResponse> transferirPorPix(Long usuarioId, TipoChavePix tipo,
 			String chave, String contaConfirmada, BigDecimal valorPedido, String comentario,
-			String chaveIdempotencia) {
-		return executar(usuarioId, contaConfirmada, valorPedido, comentario, chaveIdempotencia,
+			Categoria categoria, String chaveIdempotencia) {
+		return executar(usuarioId, contaConfirmada, valorPedido, comentario, categoria, chaveIdempotencia,
 				new Pix(tipo, tipo.normalizar(chave)));
 	}
 
 	private record Pix(TipoChavePix tipo, String valor) {
 	}
 
-	/** @param pix a chave usada, ou null numa transferência pelo número da conta */
+	/**
+	 * @param categoria null se a pessoa não escolheu; não faz parte da transação, só da anotação de quem envia
+	 * @param pix       a chave usada, ou null numa transferência pelo número da conta
+	 */
 	private ResultadoIdempotente<ComprovanteTransferenciaResponse> executar(Long usuarioId, String numeroDestino,
-			BigDecimal valorPedido, String comentario, String chaveIdempotencia, Pix pix) {
+			BigDecimal valorPedido, String comentario, Categoria categoria, String chaveIdempotencia, Pix pix) {
 
 		BigDecimal valor = valorPedido.setScale(2, RoundingMode.UNNECESSARY);
 
@@ -129,10 +137,14 @@ public class TransferenciaService {
 				Transacao.transferencia(origem, destino, valor, agora, chaveIdempotencia, pix != null, comentario));
 		lancamentos.save(Lancamento.debito(transacao, origem, valor));
 		lancamentos.save(Lancamento.credito(transacao, destino, valor));
+		if (categoria != null) {
+			categorias.definir(transacao.getId(), categoria.name());
+		}
 
 		log.info("Transferência: transação {}, conta {} → conta {}", transacao.getId(), origem.getId(),
 				destino.getId());
-		return ResultadoIdempotente.novo(ComprovanteTransferenciaResponse.de(transacao));
+		return ResultadoIdempotente.novo(ComprovanteTransferenciaResponse.de(transacao,
+				Objects.requireNonNullElse(categoria, Categoria.OUTROS)));
 	}
 
 	/**
@@ -192,7 +204,9 @@ public class TransferenciaService {
 					+ "diferentes. Gere uma chave nova para cada operação.");
 		}
 		log.info("Transferência repetida com a mesma chave: devolvendo a transação {}", anterior.getId());
-		return ResultadoIdempotente.repeticao(ComprovanteTransferenciaResponse.de(anterior));
+		// A categoria não entra na comparação: a pessoa pode tê-la trocado depois. Vale a que está gravada.
+		return ResultadoIdempotente.repeticao(ComprovanteTransferenciaResponse.de(anterior,
+				categorias.daTransacao(anterior.getId()).orElse(Categoria.OUTROS)));
 	}
 
 	private record ContasTravadas(Conta origem, Conta destino) {

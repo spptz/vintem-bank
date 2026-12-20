@@ -11,6 +11,7 @@ import { Extrato } from './pages/Extrato'
 import { Inicio } from './pages/Inicio'
 import { Movimentar } from './pages/Movimentar'
 import { NaoEncontrada } from './pages/NaoEncontrada'
+import { Resumo } from './pages/Resumo'
 import { DadosPessoais } from './pages/perfil/DadosPessoais'
 import { Perfil } from './pages/perfil/Perfil'
 import { PixELimites } from './pages/perfil/PixELimites'
@@ -38,6 +39,7 @@ export default function App() {
               <Route element={<LayoutApp />}>
                 <Route path="/" element={<Inicio />} />
                 <Route path="/extrato" element={<Extrato />} />
+                <Route path="/resumo" element={<Resumo />} />
                 <Route path="/comprovantes/:id" element={<Comprovante />} />
                 <Route path="/transferir" element={<Movimentar />} />
                 <Route path="/perfil" element={<Perfil />} />

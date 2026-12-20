@@ -37,6 +37,7 @@ import br.com.vintembank.entity.TipoLancamento;
 import br.com.vintembank.entity.Transacao;
 import br.com.vintembank.entity.Usuario;
 import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.repository.CategoriaRepository;
 import br.com.vintembank.repository.ChavePixRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.LancamentoRepository;
@@ -67,6 +68,9 @@ class TransferenciaServiceTest {
 	@Mock
 	private ChavePixRepository chavesPix;
 
+	@Mock
+	private CategoriaRepository categorias;
+
 	private Conta maria;
 	private Conta joao;
 
@@ -88,7 +92,7 @@ class TransferenciaServiceTest {
 
 	@Test
 	void travaPrimeiroAContaDeMenorIdMesmoQuandoElaEhODestino() {
-		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), null, "chave-1");
+		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), null, null, "chave-1");
 
 		// Maria (id 7) envia para João (id 3): mesmo assim, a conta 3 é travada antes da 7.
 		InOrder ordem = inOrder(contas);
@@ -98,7 +102,7 @@ class TransferenciaServiceTest {
 
 	@Test
 	void transferenciaDebitaCreditaEGravaUmaTransacaoEDoisLancamentos() {
-		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("250.00"), null, "chave-1");
+		servico(deDia()).transferir(70L, "222222-2", new BigDecimal("250.00"), null, null, "chave-1");
 
 		assertThat(maria.getSaldo()).isEqualByComparingTo("750.00");
 		assertThat(joao.getSaldo()).isEqualByComparingTo("250.00");
@@ -115,7 +119,7 @@ class TransferenciaServiceTest {
 
 	@Test
 	void saldoInsuficienteNaoMexeEmNadaNemGravaNada() {
-		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("1000.01"), null, "chave-1"))
+		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("1000.01"), null, null, "chave-1"))
 				.isInstanceOf(RegraDeNegocioException.class)
 				.hasMessage("Saldo insuficiente. Seu saldo disponível é R$ 1.000,00.");
 
@@ -132,7 +136,7 @@ class TransferenciaServiceTest {
 		when(transacoes.findByChaveIdempotencia("chave-1")).thenReturn(Optional.of(anterior));
 
 		ResultadoIdempotente<?> resultado =
-				servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), null, "chave-1");
+				servico(deDia()).transferir(70L, "222222-2", new BigDecimal("100.00"), null, null, "chave-1");
 
 		assertThat(resultado.repetido()).isTrue();
 		assertThat(maria.getSaldo()).isEqualByComparingTo("1000.00");
@@ -145,7 +149,7 @@ class TransferenciaServiceTest {
 		Clock vinteETresHoras = emBrasilia("2026-12-18T23:00");
 		when(transacoes.somarEnviadoDesde(anyLong(), any())).thenReturn(new BigDecimal("9500.00"));
 
-		assertThatThrownBy(() -> servico(vinteETresHoras).transferir(70L, "222222-2", new BigDecimal("500.01"), null, "chave-1"))
+		assertThatThrownBy(() -> servico(vinteETresHoras).transferir(70L, "222222-2", new BigDecimal("500.01"), null, null, "chave-1"))
 				.isInstanceOf(RegraDeNegocioException.class)
 				.hasMessageContaining("Você ainda pode transferir R$ 500,00 até as 6h.");
 
@@ -158,7 +162,7 @@ class TransferenciaServiceTest {
 	void deDiaSomaOQueJaSaiuDesdeAs6h() {
 		when(transacoes.somarEnviadoDesde(anyLong(), any())).thenReturn(new BigDecimal("19500.00"));
 
-		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("500.01"), null, "chave-1"))
+		assertThatThrownBy(() -> servico(deDia()).transferir(70L, "222222-2", new BigDecimal("500.01"), null, null, "chave-1"))
 				.isInstanceOf(RegraDeNegocioException.class)
 				.hasMessage("Seu limite é de R$ 20.000,00 por dia, das 6h às 20h. "
 						+ "Você ainda pode transferir R$ 500,00 hoje.");
@@ -170,7 +174,7 @@ class TransferenciaServiceTest {
 
 	private TransferenciaService servico(Clock relogio) {
 		return new TransferenciaService(contas, transacoes, lancamentos,
-				new LimiteDeTransferencia(transacoes, REGRAS, GERAL), chavesPix, relogio);
+				new LimiteDeTransferencia(transacoes, REGRAS, GERAL), chavesPix, categorias, relogio);
 	}
 
 	private static Clock deDia() {

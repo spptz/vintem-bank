@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 315 automated tests.
+**Status:** live, with 346 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -22,6 +22,8 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 4. Open **Extrato** and click an entry to see its receipt.
 
 <img src="docs/imagens/inicio.png" alt="Home screen with balance and latest entries" width="100%">
+
+<img src="docs/imagens/resumo.png" alt="Monthly summary: spending by category, money in and out, balance over time and top recipients" width="100%">
 
 <p align="center">
   <img src="docs/imagens/celular-inicio.png" alt="Home screen on a phone" width="31%">
@@ -70,7 +72,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Optional message on transfers and Pix, seen by both sides
 - [x] Saved contacts with nicknames, and recent recipients
 - [x] Adjustable daily transfer limit
-- [ ] Spending chart
+- [x] Summary dashboard, by month or year: spending by category, money in and out, balance over time and who you sent the most to
+- [x] Private category on transfers and Pix, with a statement filter
+- [ ] Notifications
 - [ ] Admin panel, with refunds
 
 ## Technical decisions
@@ -124,6 +128,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **No N+1 queries:** the statement is a single query that projects straight into a record. A test counts queries using Hibernate statistics: always 3, with 5 or with 50 entries. The naive version (loading entities and navigating their relationships) ran 37 queries for 30 entries.
 - **The right index, checked with `EXPLAIN`:** the `(conta_id, data_hora, id)` index serves the whole query, read backwards (`Backward index scan`) so results already come out newest first. With 400,000 ledger entries, a statement page takes under 1 ms.
 - **Dates in Brasília time:** "the 18th" means 00:00 to 23:59 in Brasília, even though the database stores UTC. The query uses a half-open interval (`>= start` and `< end`), avoiding the gap left by "until 23:59:59".
+- **The database does the summing:** the summary takes a handful of queries that return a few ready-made rows, instead of every entry in the account. The chart's days and months go to MySQL as a JSON list that `JSON_TABLE` turns into a table, so one query answers for all of them. The boundaries are computed in Brasília time: a Pix at 10 p.m. on the 31st doesn't show up in the following month, as it would with `MONTH(data_hora)` over UTC. Everything is read in the same database snapshot, so the parts always add up to the total.
+- **Categories live outside the transaction:** transactions are never edited, but people change their minds about a category. It sits in its own table, is visible only to the sender and is deleted when the account is closed.
+- **Charts without a library:** they are HTML, CSS and SVG. Each month is a real button, and the balance line is driven by a native range input, so keyboard, touch and screen readers work. Category colors can be told apart in any combination, including with color blindness, and every chart has its numbers in text.
 - **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
 - **Known limitation:** page-number pagination needs a total count. That's fast for a personal account; at larger scale, the next step would be cursor-based pagination.
 
@@ -162,6 +169,7 @@ erDiagram
     CONTA ||--o{ CHAVE_PIX : recebe
     CONTA ||--o{ CONTATO : salva
     TRANSACAO ||--|{ LANCAMENTO : gera
+    TRANSACAO ||--o| CATEGORIA_TRANSFERENCIA : classifica
 
     USUARIO {
         bigint id PK
@@ -224,6 +232,10 @@ erDiagram
         boolean via_pix
         varchar comentario
     }
+    CATEGORIA_TRANSFERENCIA {
+        bigint transacao_id PK, FK
+        varchar categoria
+    }
     LANCAMENTO {
         bigint id PK
         bigint transacao_id FK
@@ -275,6 +287,8 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `DELETE` | `/pix/chaves/{id}` | Removes a Pix key |
 | `POST` | `/pix/consultas` | Shows who owns a Pix key, before confirming |
 | `POST` | `/pix/transferencias` | Transfers by Pix key (requires `Idempotency-Key`) |
+| `GET` | `/resumo` | Totals, categories, recipients and balance for a month (`?mes=2026-12`) or a year (`?ano=2026`) |
+| `PUT` | `/transacoes/{id}/categoria` | Set or change the category of a transfer you sent |
 | `GET` `POST` | `/contatos` | Saved contacts and recent recipients; saves a contact |
 | `PUT` `DELETE` | `/contatos/{id}` | Renames or removes a contact |
 | `GET` | `/limites` | Current limit, how much was used and how much is left |
@@ -374,7 +388,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 315 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 346 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 
@@ -396,7 +410,8 @@ There are 315 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Pix and daily limit: API
 - [x] Front end: Pix, messages and daily limit
 - [x] Saved contacts and recent recipients
-- [ ] Spending chart
+- [x] Summary dashboard with charts and categories
+- [ ] Notifications
 - [ ] Admin panel and refunds
 
 ## Author

@@ -16,6 +16,7 @@
   --color-azul-claro: #e8eef7;
   --color-cobre: #c98a55;
   --color-cobre-claro: #f6ebe1;
+  --color-cobre-escuro: #b06f39; /* cobre para gráficos: o normal não tem contraste no branco */
   --color-verde: #12704a;
   --color-erro: #b3261e;
   --color-erro-claro: #fbeceb;

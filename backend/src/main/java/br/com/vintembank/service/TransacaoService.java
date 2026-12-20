@@ -6,10 +6,13 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.vintembank.dto.Comprovante;
 import br.com.vintembank.dto.ComprovanteDepositoResponse;
 import br.com.vintembank.dto.ComprovanteTransferenciaResponse;
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.entity.Lancamento;
 import br.com.vintembank.entity.TipoTransacao;
 import br.com.vintembank.entity.Transacao;
 import br.com.vintembank.exception.RecursoNaoEncontradoException;
+import br.com.vintembank.exception.RegraDeNegocioException;
+import br.com.vintembank.repository.CategoriaRepository;
 import br.com.vintembank.repository.ContaRepository;
 import br.com.vintembank.repository.LancamentoRepository;
 import br.com.vintembank.repository.TransacaoRepository;
@@ -20,12 +23,14 @@ public class TransacaoService {
 	private final ContaRepository contas;
 	private final TransacaoRepository transacoes;
 	private final LancamentoRepository lancamentos;
+	private final CategoriaRepository categorias;
 
 	public TransacaoService(ContaRepository contas, TransacaoRepository transacoes,
-			LancamentoRepository lancamentos) {
+			LancamentoRepository lancamentos, CategoriaRepository categorias) {
 		this.contas = contas;
 		this.transacoes = transacoes;
 		this.lancamentos = lancamentos;
+		this.categorias = categorias;
 	}
 
 	/**
@@ -36,23 +41,46 @@ public class TransacaoService {
 	 */
 	@Transactional(readOnly = true)
 	public Comprovante comprovante(Long usuarioId, Long transacaoId) {
-		Long contaId = contas.idPorUsuario(usuarioId)
-				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
-		Transacao transacao = transacoes.findById(transacaoId)
-				.filter(encontrada -> participa(encontrada, contaId))
-				.orElseThrow(() -> new RecursoNaoEncontradoException("Transação não encontrada."));
+		Long contaId = contaDe(usuarioId);
+		Transacao transacao = buscar(transacaoId, contaId);
 
 		if (transacao.getTipo() == TipoTransacao.DEPOSITO) {
 			Lancamento lancamento = lancamentos.findByTransacaoIdAndContaId(transacao.getId(), contaId).orElseThrow();
 			return ComprovanteDepositoResponse.de(transacao, lancamento);
 		}
-		return ComprovanteTransferenciaResponse.de(transacao);
+		Categoria categoria = enviou(transacao, contaId)
+				? categorias.daTransacao(transacaoId).orElse(Categoria.OUTROS)
+				: null;
+		return ComprovanteTransferenciaResponse.de(transacao, categoria);
+	}
+
+	/** Troca a categoria de uma transferência enviada. A transação em si não muda. */
+	@Transactional
+	public void categorizar(Long usuarioId, Long transacaoId, Categoria categoria) {
+		Long contaId = contaDe(usuarioId);
+		if (!enviou(buscar(transacaoId, contaId), contaId)) {
+			throw new RegraDeNegocioException("Só dá para escolher a categoria do dinheiro que você enviou.");
+		}
+		categorias.definir(transacaoId, categoria.name());
+	}
+
+	private Transacao buscar(Long transacaoId, Long contaId) {
+		return transacoes.findById(transacaoId)
+				.filter(encontrada -> participa(encontrada, contaId))
+				.orElseThrow(() -> new RecursoNaoEncontradoException("Transação não encontrada."));
+	}
+
+	private Long contaDe(Long usuarioId) {
+		return contas.idPorUsuario(usuarioId)
+				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
 	}
 
 	private static boolean participa(Transacao transacao, Long contaId) {
-		boolean ehDestino = transacao.getContaDestino().getId().equals(contaId);
-		boolean ehOrigem = transacao.getContaOrigem() != null && transacao.getContaOrigem().getId().equals(contaId);
-		return ehDestino || ehOrigem;
+		return transacao.getContaDestino().getId().equals(contaId) || enviou(transacao, contaId);
+	}
+
+	private static boolean enviou(Transacao transacao, Long contaId) {
+		return transacao.getContaOrigem() != null && transacao.getContaOrigem().getId().equals(contaId);
 	}
 
 }

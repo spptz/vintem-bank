@@ -42,6 +42,17 @@ export interface LoginRequest {
   senha: string
 }
 
+/** Com o que foi o dinheiro enviado. Quem escolhe é quem envia, e só ele vê. */
+export type Categoria =
+  | 'ALIMENTACAO'
+  | 'MORADIA'
+  | 'TRANSPORTE'
+  | 'LAZER'
+  | 'SAUDE'
+  | 'EDUCACAO'
+  | 'COMPRAS'
+  | 'OUTROS'
+
 export type TipoLancamento = 'CREDITO' | 'DEBITO'
 
 /** Um item de GET /extrato. */
@@ -59,6 +70,8 @@ export interface ItemDoExtrato {
   contraparte: { nome: string; conta: string } | null
   /** Recado de quem enviou; null se não houver. */
   comentario: string | null
+  /** null no que entrou. */
+  categoria: Categoria | null
 }
 
 export interface ExtratoResponse {
@@ -97,6 +110,8 @@ export interface ComprovanteTransferencia {
   dataHora: string
   viaPix: boolean
   comentario: string | null
+  /** null para quem recebeu. */
+  categoria: Categoria | null
   origem: Titular
   destino: Titular
 }
@@ -170,6 +185,46 @@ export interface Contatos {
   salvos: Contato[]
   /** Os últimos para quem a pessoa transferiu e que ainda não salvou. */
   recentes: { nome: string; conta: string }[]
+}
+
+export interface MesDoResumo {
+  /** AAAA-MM, no horário de Brasília. */
+  mes: string
+  entrou: number
+  saiu: number
+}
+
+export interface TotalPorCategoria {
+  categoria: Categoria
+  total: number
+  quantidade: number
+}
+
+export interface SaldoNoDia {
+  /** AAAA-MM-DD. */
+  dia: string
+  saldo: number
+}
+
+/** GET /resumo?mes=AAAA-MM ou ?ano=AAAA: tudo do mesmo período e calculado no mesmo instante. */
+export interface Resumo {
+  inicio: string
+  fim: string
+  /** O mês do primeiro movimento da conta. */
+  primeiroMes: string
+  entrou: number
+  saiu: number
+  /** O mês ou o ano anterior; null se a conta ainda não tinha movimento. */
+  anterior: { entrou: number; saiu: number } | null
+  meses: MesDoResumo[]
+  /** Da maior soma para a menor. */
+  categorias: TotalPorCategoria[]
+  destinos: {
+    maiores: { nome: string; conta: string; total: number; quantidade: number }[]
+    /** As demais pessoas somadas; null se não houver. */
+    outros: { pessoas: number; total: number; quantidade: number } | null
+  }
+  saldos: SaldoNoDia[]
 }
 
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */

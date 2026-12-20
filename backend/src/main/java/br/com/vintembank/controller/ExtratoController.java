@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.vintembank.dto.ExtratoResponse;
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.service.ExtratoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,11 +35,13 @@ public class ExtratoController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate inicio,
 			@Parameter(description = "Último dia (AAAA-MM-DD). Padrão: hoje", example = "2026-12-18")
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fim,
+			@Parameter(description = "Só o que saiu nesta categoria. Padrão: tudo")
+			@RequestParam(required = false) Categoria categoria,
 			@Parameter(description = "Página, a partir de 1")
 			@RequestParam(defaultValue = "1") int pagina,
 			@Parameter(description = "Itens por página, de 1 a 100")
 			@RequestParam(defaultValue = "20") int tamanho) {
-		return extratoService.consultar(usuarioId, inicio, fim, pagina, tamanho);
+		return extratoService.consultar(usuarioId, inicio, fim, categoria, pagina, tamanho);
 	}
 
 }

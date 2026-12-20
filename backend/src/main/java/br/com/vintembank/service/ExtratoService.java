@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -17,6 +18,7 @@ import br.com.vintembank.dto.ExtratoResponse;
 import br.com.vintembank.dto.ExtratoResponse.Contraparte;
 import br.com.vintembank.dto.ExtratoResponse.Item;
 import br.com.vintembank.dto.ExtratoResponse.Periodo;
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.entity.TipoLancamento;
 import br.com.vintembank.entity.TipoTransacao;
 import br.com.vintembank.exception.RequisicaoInvalidaException;
@@ -45,11 +47,13 @@ public class ExtratoService {
 	/**
 	 * O extrato da conta do usuário logado.
 	 *
+	 * @param categoria null para todas
 	 * @param pagina começa em 1, como o usuário conta. O Spring Data conta a partir de 0,
 	 *               então a conversão acontece num lugar só: PageRequest.of(pagina - 1, ...).
 	 */
 	@Transactional(readOnly = true)
-	public ExtratoResponse consultar(Long usuarioId, LocalDate inicio, LocalDate fim, int pagina, int tamanho) {
+	public ExtratoResponse consultar(Long usuarioId, LocalDate inicio, LocalDate fim, Categoria categoria, int pagina,
+			int tamanho) {
 		validarPaginacao(pagina, tamanho);
 
 		ZoneId fuso = geral.fusoHorario();
@@ -60,7 +64,7 @@ public class ExtratoService {
 		Long contaId = contas.idPorUsuario(usuarioId)
 				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
 		Page<LinhaDoExtrato> linhas = lancamentos.extrato(contaId, periodo.inicioEm(fuso),
-				periodo.fimExclusivoEm(fuso), PageRequest.of(pagina - 1, tamanho));
+				periodo.fimExclusivoEm(fuso), categoria, PageRequest.of(pagina - 1, tamanho));
 
 		List<Item> itens = linhas.getContent().stream().map(ExtratoService::paraItem).toList();
 		return new ExtratoResponse(itens, pagina, tamanho, linhas.getTotalElements(), linhas.getTotalPages(),
@@ -74,7 +78,7 @@ public class ExtratoService {
 	@Transactional(readOnly = true)
 	public List<Item> historicoCompleto(Long contaId) {
 		Instant fimExclusivo = relogio.instant().plusSeconds(1);
-		return lancamentos.extrato(contaId, Instant.EPOCH, fimExclusivo, Pageable.unpaged())
+		return lancamentos.extrato(contaId, Instant.EPOCH, fimExclusivo, null, Pageable.unpaged())
 				.map(ExtratoService::paraItem).getContent();
 	}
 
@@ -93,8 +97,10 @@ public class ExtratoService {
 	}
 
 	private static Item item(LinhaDoExtrato linha, String descricao, Contraparte contraparte) {
+		Categoria categoria = linha.tipo() == TipoLancamento.CREDITO ? null
+				: Objects.requireNonNullElse(linha.categoria(), Categoria.OUTROS);
 		return new Item(linha.lancamentoId(), linha.transacaoId(), linha.dataHora(), linha.tipo(), descricao,
-				linha.valor(), linha.saldoApos(), contraparte, linha.comentario());
+				linha.valor(), linha.saldoApos(), contraparte, linha.comentario(), categoria);
 	}
 
 	private static void validarPaginacao(int pagina, int tamanho) {

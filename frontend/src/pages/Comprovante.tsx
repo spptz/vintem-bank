@@ -4,6 +4,7 @@ import type { Comprovante as TipoComprovante } from '../api/tipos'
 import { useAuth } from '../auth/useAuth'
 import { Botao } from '../components/Botao'
 import { CartaoComprovante } from '../components/CartaoComprovante'
+import { EscolherCategoria } from '../components/EscolherCategoria'
 import { Spinner } from '../components/Spinner'
 import { useDados } from '../hooks/useDados'
 
@@ -54,7 +55,12 @@ export function Comprovante() {
             )}
           </div>
         ) : dados ? (
-          <CartaoComprovante comprovante={dados} />
+          <div className="space-y-4">
+            <CartaoComprovante comprovante={dados} />
+            {dados.tipo === 'TRANSFERENCIA' && dados.categoria && (
+              <EscolherCategoria transacaoId={dados.transacaoId} inicial={dados.categoria} />
+            )}
+          </div>
         ) : null}
       </div>
     </div>

@@ -39,6 +39,12 @@ public final class LimpezaDeTeste {
 				JOIN usuario u ON u.id = c.usuario_id
 				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
 		jdbc.update("""
+				DELETE g FROM categoria_transferencia g
+				JOIN transacao t ON t.id = g.transacao_id
+				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
+				JOIN usuario u ON u.id = c.usuario_id
+				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
+		jdbc.update("""
 				DELETE t FROM transacao t
 				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
 				JOIN usuario u ON u.id = c.usuario_id

@@ -3,6 +3,7 @@ package br.com.vintembank.repository;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import br.com.vintembank.entity.Categoria;
 import br.com.vintembank.entity.TipoLancamento;
 import br.com.vintembank.entity.TipoTransacao;
 
@@ -14,6 +15,7 @@ import br.com.vintembank.entity.TipoTransacao;
  * relacionamento com uma consulta extra), a consulta monta este record direto com as colunas necessárias.
  *
  * nomeOrigem e contaOrigem são nulos em depósitos (depósito não tem origem).
+ * categoria é nula se a pessoa não escolheu nenhuma, e sempre no que entrou.
  */
 public record LinhaDoExtrato(
 		Long lancamentoId,
@@ -28,5 +30,6 @@ public record LinhaDoExtrato(
 		String nomeDestino,
 		String contaDestino,
 		boolean viaPix,
-		String comentario) {
+		String comentario,
+		Categoria categoria) {
 }

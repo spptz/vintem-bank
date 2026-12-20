@@ -45,7 +45,7 @@ public class TransferenciaController {
 			@Valid @RequestBody TransferenciaRequest pedido) {
 
 		ResultadoIdempotente<ComprovanteTransferenciaResponse> resultado = transferenciaService.transferir(
-				usuarioId, pedido.contaDestino(), pedido.valor(), pedido.comentario(),
+				usuarioId, pedido.contaDestino(), pedido.valor(), pedido.comentario(), pedido.categoria(),
 				ChaveIdempotencia.validar(chaveIdempotencia));
 
 		return ResponseEntity.status(HttpStatus.CREATED)

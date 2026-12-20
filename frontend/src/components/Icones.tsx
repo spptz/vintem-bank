@@ -111,6 +111,12 @@ export const IconeChave = (p: P) => (
   </Icone>
 )
 
+export const IconeResumo = (p: P) => (
+  <Icone {...p}>
+    <path d="M4 20h16M7 16.5v-5M12 16.5v-10M17 16.5v-7" />
+  </Icone>
+)
+
 export const IconeSaida = (p: P) => (
   <Icone {...p}>
     <path d="M7 17 17 7M9 7h8v8" />

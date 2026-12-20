@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** no ar, com 315 testes automatizados.
+**Status:** no ar, com 346 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -22,6 +22,8 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 4. Abra o **Extrato** e clique num lançamento para ver o comprovante.
 
 <img src="docs/imagens/inicio.png" alt="Tela inicial com saldo e últimos lançamentos" width="100%">
+
+<img src="docs/imagens/resumo.png" alt="Resumo do mês: gastos por categoria, entradas e saídas, evolução do saldo e quem mais recebeu" width="100%">
 
 <p align="center">
   <img src="docs/imagens/celular-inicio.png" alt="Tela inicial no celular" width="31%">
@@ -68,7 +70,9 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Comentário opcional em transferências e Pix, visto pelos dois lados
 - [x] Contatos salvos, com apelido, e destinatários recentes
 - [x] Limite diário de transferência, ajustável
-- [ ] Gráfico de gastos
+- [x] Painel de resumo, por mês ou por ano: gastos por categoria, o que entrou e saiu, evolução do saldo e para quem você mais enviou
+- [x] Categoria particular nas transferências e no Pix, com filtro no extrato
+- [ ] Notificações
 - [ ] Painel de administração, com estorno
 
 ## Decisões técnicas
@@ -122,6 +126,9 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Sem N+1:** o extrato é uma consulta só, com projeção direta para um record. Um teste conta as consultas com as estatísticas do Hibernate: são sempre 3, com 5 ou com 50 lançamentos. Na versão ingênua (buscar entidades e navegar pelos relacionamentos), seriam 37 consultas para 30 itens.
 - **Índice certo, conferido com `EXPLAIN`:** o índice `(conta_id, data_hora, id)` atende a consulta inteira, lido de trás para frente (`Backward index scan`) para já sair na ordem "mais recente primeiro". Com 400 mil lançamentos, uma página do extrato leva menos de 1 ms.
 - **Datas no horário de Brasília:** "dia 18" é de 00:00 a 23:59 em Brasília, mesmo com o banco em UTC. A consulta usa um intervalo semiaberto (`>= início` e `< fim`), sem a brecha do "até 23:59:59".
+- **Quem soma é o banco:** o resumo faz poucas consultas, que devolvem linhas já prontas, em vez de cada lançamento da conta. Os dias e meses dos gráficos vão para o MySQL como uma lista em JSON, que o `JSON_TABLE` transforma em tabela, e uma consulta responde por todos. As fronteiras são calculadas no horário de Brasília: um Pix das 22h do dia 31 não aparece no mês seguinte, como aconteceria com `MONTH(data_hora)` em UTC. Tudo é lido no mesmo instantâneo do banco, então as partes sempre somam o total.
+- **A categoria fica fora da transação:** transações nunca são editadas, mas a pessoa pode mudar de ideia sobre a categoria. Ela mora numa tabela própria, só quem enviou vê, e é apagada quando a conta é encerrada.
+- **Gráficos sem biblioteca:** são HTML, CSS e SVG. Cada mês é um botão de verdade, e a linha do saldo é comandada por um `<input type="range">`, então teclado, toque e leitor de tela funcionam. As cores das categorias se distinguem em qualquer combinação, inclusive para daltônicos, e todo gráfico tem os números em texto.
 - **Paginação estável:** a ordem desempata por id, então lançamentos no mesmo instante nunca se repetem nem somem entre uma página e outra. A resposta usa um DTO próprio, não o `Page` do Spring, para o contrato da API não mudar com as versões.
 - **Limite conhecido:** a paginação por número de página precisa contar o total de itens. Para uma conta pessoal, isso é rápido; em escala maior, o próximo passo seria paginação por cursor.
 
@@ -160,6 +167,7 @@ erDiagram
     CONTA ||--o{ CHAVE_PIX : recebe
     CONTA ||--o{ CONTATO : salva
     TRANSACAO ||--|{ LANCAMENTO : gera
+    TRANSACAO ||--o| CATEGORIA_TRANSFERENCIA : classifica
 
     USUARIO {
         bigint id PK
@@ -222,6 +230,10 @@ erDiagram
         boolean via_pix
         varchar comentario
     }
+    CATEGORIA_TRANSFERENCIA {
+        bigint transacao_id PK, FK
+        varchar categoria
+    }
     LANCAMENTO {
         bigint id PK
         bigint transacao_id FK
@@ -273,6 +285,8 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `DELETE` | `/pix/chaves/{id}` | Exclui uma chave Pix |
 | `POST` | `/pix/consultas` | Mostra de quem é uma chave, antes de confirmar |
 | `POST` | `/pix/transferencias` | Transfere por chave Pix (exige `Idempotency-Key`) |
+| `GET` | `/resumo` | Totais, categorias, destinatários e saldo de um mês (`?mes=2026-12`) ou de um ano (`?ano=2026`) |
+| `PUT` | `/transacoes/{id}/categoria` | Escolhe ou troca a categoria de uma transferência enviada |
 | `GET` `POST` | `/contatos` | Contatos salvos e destinatários recentes; salva um contato |
 | `PUT` `DELETE` | `/contatos/{id}` | Renomeia ou exclui um contato |
 | `GET` | `/limites` | O limite atual, quanto já foi usado e quanto resta |
@@ -372,7 +386,7 @@ cd backend
 ./mvnw test
 ```
 
-São 315 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 346 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 
@@ -394,7 +408,8 @@ São 315 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Pix e limite diário: API
 - [x] Front-end: Pix, comentário e limite diário
 - [x] Contatos salvos e destinatários recentes
-- [ ] Gráfico de gastos
+- [x] Painel de resumo com gráficos e categorias
+- [ ] Notificações
 - [ ] Painel de administração e estorno
 
 ## Autor

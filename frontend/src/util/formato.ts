@@ -78,6 +78,24 @@ export function formatarDiaCurto(dia: string): string {
   return diaAbreviado.format(doDia(dia))
 }
 
+const mesPorEstilo = {
+  curto: new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'short' }),
+  longo: new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'long' }),
+  completo: new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' }),
+}
+
+/** "2026-12" vira "dez", "dezembro" ou "Dezembro de 2026". */
+export function formatarMes(mes: string, estilo: keyof typeof mesPorEstilo): string {
+  const texto = mesPorEstilo[estilo].format(doDia(`${mes}-01`)).replace('.', '')
+  return estilo === 'completo' ? texto[0].toUpperCase() + texto.slice(1) : texto
+}
+
+/** "2026-02" -> "2026-02-28". O dia 0 de um mês é o último do mês anterior. */
+export function ultimoDiaDoMes(mes: string): string {
+  const [ano, m] = mes.split('-').map(Number)
+  return new Date(Date.UTC(ano, m, 0)).toISOString().slice(0, 10)
+}
+
 const horaDoDia = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: 'numeric', hourCycle: 'h23' })
 
 /**
