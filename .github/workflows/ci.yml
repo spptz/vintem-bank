@@ -87,7 +87,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$USUARIO" --password-stdin
-          for parte in api web; do
+          for parte in api web saida; do
             imagem="ghcr.io/spptz/vintem-bank-$parte"
             docker tag "$imagem:$VERSAO" "$imagem:latest"
             docker push --quiet "$imagem:$VERSAO"

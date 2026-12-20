@@ -136,6 +136,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Little is kept about logins:** the notice says "Chrome on Windows", never the IP address or the raw User-Agent, and everything is deleted after 90 days.
 - **Web Push without a library:** the RFC 8291 encryption and the VAPID signature use only what ships with Java 21, and a test checks the result against the RFC's own example, byte for byte. Another test plays the phone: a fake push service receives the message, and the test decrypts it.
 - **The server only calls push services it knows:** the address comes from the browser, so without an allowlist (Apple, Google, Mozilla, Microsoft, HTTPS only) anyone could make the server send requests wherever they wanted (SSRF).
+- **The API has no internet access:** it lives on an internal network, and the only way out is a tiny proxy (tinyproxy, 32 MB) that lets through HTTPS to the four push services and nothing else. If the API were ever compromised, it still could not send data anywhere. The allowlist exists twice: in the code and in the network.
 - **Pushes go out after the commit:** in another thread, so a transfer never waits for Apple. A rolled-back transfer never reaches the phone, and `SKIP LOCKED` keeps two senders from delivering the same notice twice.
 - **Charts without a library:** they are HTML, CSS and SVG. Each month is a real button, and the balance line is driven by a native range input, so keyboard, touch and screen readers work. Category colors can be told apart in any combination, including with color blindness, and every chart has its numbers in text.
 - **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
@@ -143,11 +144,11 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 
 ### Production
 
-- **One way in:** only Caddy, which serves the site and forwards `/api`, has open ports. The API and MySQL live on an internal Docker network with no route to the internet, in either direction.
+- **One way in:** only Caddy, which serves the site and forwards `/api`, has open ports. The API and MySQL live on an internal Docker network with no route to the internet, in either direction; the API's only way out is the push proxy below.
 - **HTTPS by default:** Caddy requests and renews the certificate by itself, redirects `http://` and sends HSTS, so browsers never try the insecure address again.
 - **Strict Content-Security-Policy:** everything is denied, then only the site's own files are allowed, with no `unsafe-inline`. An injected script doesn't run, and there is nowhere to send stolen data.
 - **Containers with the least privilege:** the API runs as a non-root user, on a read-only disk and with no Linux capabilities. The final image has no compiler or source code.
-- **Fits a 1 GB server:** memory is capped per container, with MySQL and the JVM tuned for it. The three containers together use about 650 MB.
+- **Fits a 1 GB server:** memory is capped per container, with MySQL and the JVM tuned for it. The four containers together use about 680 MB.
 - **Backups that were actually restored:** a daily copy keeps 7 days. The restore was tested by corrupting the database on purpose, and a damaged backup file is rejected before anything is touched. Known limitation: the copies live on the same machine.
 - **Every push is checked from scratch:** GitHub Actions runs the tests, builds the images, starts the whole system on a clean machine and checks redirects, headers, cookies and a full sign-up from the outside. That script caught a real mistake during development: the health endpoint was reachable from the internet.
 

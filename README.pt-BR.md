@@ -134,6 +134,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Pouco se guarda sobre os logins:** o aviso diz "Chrome no Windows", nunca o endereço IP nem o User-Agent completo, e tudo é apagado depois de 90 dias.
 - **Web Push sem biblioteca:** a criptografia da RFC 8291 e a assinatura VAPID usam só o que vem no Java 21, e um teste confere o resultado com o exemplo da própria RFC, byte a byte. Outro teste faz o papel do celular: um serviço de push falso recebe a mensagem, e o teste a decifra.
 - **O servidor só chama serviços de push conhecidos:** o endereço vem do navegador, então, sem uma lista (Apple, Google, Mozilla e Microsoft, só HTTPS), qualquer um faria o servidor chamar o endereço que quisesse (SSRF).
+- **A API não tem internet:** ela mora numa rede interna, e a única saída é um proxy minúsculo (tinyproxy, 32 MB) que só deixa passar HTTPS para os quatro serviços de push. Se a API um dia fosse invadida, ainda assim não conseguiria mandar dados para lugar nenhum. A lista de liberados existe duas vezes: no código e na rede.
 - **O push sai depois da confirmação:** numa outra thread, então uma transferência nunca espera a Apple. Uma transferência desfeita nunca chega ao celular, e o `SKIP LOCKED` impede que dois envios mandem o mesmo aviso duas vezes.
 - **Gráficos sem biblioteca:** são HTML, CSS e SVG. Cada mês é um botão de verdade, e a linha do saldo é comandada por um `<input type="range">`, então teclado, toque e leitor de tela funcionam. As cores das categorias se distinguem em qualquer combinação, inclusive para daltônicos, e todo gráfico tem os números em texto.
 - **Paginação estável:** a ordem desempata por id, então lançamentos no mesmo instante nunca se repetem nem somem entre uma página e outra. A resposta usa um DTO próprio, não o `Page` do Spring, para o contrato da API não mudar com as versões.
@@ -141,11 +142,11 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 
 ### Produção
 
-- **Uma entrada só:** apenas o Caddy, que entrega o site e repassa `/api`, tem portas abertas. A API e o MySQL ficam numa rede interna do Docker, sem caminho para a internet em nenhum sentido.
+- **Uma entrada só:** apenas o Caddy, que entrega o site e repassa `/api`, tem portas abertas. A API e o MySQL ficam numa rede interna do Docker, sem caminho para a internet em nenhum sentido; a única saída da API é o proxy das notificações, descrito abaixo.
 - **HTTPS por padrão:** o Caddy pede e renova o certificado sozinho, redireciona `http://` e envia HSTS, para o navegador nunca mais tentar o endereço inseguro.
 - **Content-Security-Policy rígida:** tudo é proibido, e só os arquivos do próprio site são liberados, sem `unsafe-inline`. Um script injetado não roda, e não há para onde mandar dados roubados.
 - **Containers com o mínimo de privilégio:** a API roda sem ser root, com disco somente leitura e sem capacidades do Linux. A imagem final não tem compilador nem código-fonte.
-- **Cabe num servidor de 1 GB:** cada container tem limite de memória, com MySQL e JVM ajustados para isso. Os três juntos usam cerca de 650 MB.
+- **Cabe num servidor de 1 GB:** cada container tem limite de memória, com MySQL e JVM ajustados para isso. Os quatro juntos usam cerca de 680 MB.
 - **Backup que foi restaurado de verdade:** uma cópia diária, guardada por 7 dias. A restauração foi testada estragando o banco de propósito, e um arquivo danificado é recusado antes de mexer em qualquer coisa. Limite conhecido: as cópias ficam na mesma máquina.
 - **Cada push é conferido do zero:** o GitHub Actions roda os testes, constrói as imagens, sobe o sistema inteiro numa máquina limpa e confere de fora redirecionamento, cabeçalhos, cookies e um cadastro completo. Esse script pegou um erro real durante o desenvolvimento: o endpoint de saúde estava acessível pela internet.
 

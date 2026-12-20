@@ -105,6 +105,8 @@ vintem:
     chave-privada: ${VAPID_CHAVE_PRIVADA:}
     contato: ${VAPID_CONTATO:https://vintem-bank.northcentralus.cloudapp.azure.com}
     exigir-https: true
+    # Em produção, "saida:8888": a API não tem internet e só sai por esse proxy (veja saida/).
+    proxy: ${PUSH_PROXY:}
     # Os únicos para quem o servidor envia: Apple, Google (Chrome, Android), Mozilla e Microsoft (Edge).
     servicos: [push.apple.com, fcm.googleapis.com, push.services.mozilla.com, notify.windows.com]
 

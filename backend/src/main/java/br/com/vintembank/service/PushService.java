@@ -1,6 +1,7 @@
 package br.com.vintembank.service;
 
 import java.io.IOException;
+import java.net.ProxySelector;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
@@ -79,8 +80,7 @@ public class PushService {
 	private final TransactionTemplate transacao;
 	private final JsonMapper json;
 	private final Clock relogio;
-	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
-			.followRedirects(HttpClient.Redirect.NEVER).build();
+	private final HttpClient http;
 
 	public PushService(PushProperties regras, InscricaoPushRepository inscricoes, NotificacaoRepository notificacoes,
 			ContaRepository contas, TransactionTemplate transacao, JsonMapper json, Clock relogio) {
@@ -95,6 +95,11 @@ public class PushService {
 		this.transacao = transacao;
 		this.json = json;
 		this.relogio = relogio;
+		HttpClient.Builder cliente = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+				.followRedirects(HttpClient.Redirect.NEVER);
+		// Pelo proxy, o pedido vira um túnel HTTPS (CONNECT): o proxy vê só o nome do serviço, nunca o conteúdo.
+		regras.enderecoDoProxy().ifPresent(proxy -> cliente.proxy(ProxySelector.of(proxy)));
+		this.http = cliente.build();
 		if (vapid.isEmpty()) {
 			log.info("Push desligado: faltam as chaves VAPID");
 		}
@@ -198,13 +203,17 @@ public class PushService {
 					.header("Urgency", "high")
 					.POST(HttpRequest.BodyPublishers.ofByteArray(corpo))
 					.build();
-			int status = http.send(pedido, HttpResponse.BodyHandlers.discarding()).statusCode();
+			HttpResponse<String> resposta = http.send(pedido, HttpResponse.BodyHandlers.ofString());
+			int status = resposta.statusCode();
 			if (status == 404 || status == 410) {
 				// O aparelho cancelou a inscrição por fora (desinstalou, limpou os dados do navegador...).
 				inscricoes.apagarExpirada(aparelho.getId());
 				log.info("Aparelho sem inscrição removido: {}", aparelho);
 			} else if (status >= 300) {
-				log.warn("Serviço de push recusou o aviso: status {}, {}", status, aparelho);
+				// O motivo vem no corpo (ex.: {"reason":"BadJwtToken"}); não traz nada do aparelho nem da mensagem.
+				String motivo = resposta.body().replaceAll("\\s+", " ");
+				log.warn("Serviço de push recusou o aviso: status {}, {}, motivo: {}", status, aparelho,
+						motivo.substring(0, Math.min(200, motivo.length())));
 			}
 		} catch (IOException | RuntimeException e) {
 			log.warn("Falha ao enviar push para {}: {}", aparelho, e.toString());

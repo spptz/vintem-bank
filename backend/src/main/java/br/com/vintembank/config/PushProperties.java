@@ -1,8 +1,10 @@
 package br.com.vintembank.config;
 
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -19,6 +21,8 @@ import jakarta.validation.constraints.NotEmpty;
  * @param servicos      Para quem o servidor aceita enviar. O endereço vem do navegador; sem esta lista, alguém
  *                      poderia cadastrar um endereço qualquer e usar o servidor para fazer chamadas por ele.
  * @param exigirHttps   Desligado só nos testes, que usam um serviço de push falso em http://localhost.
+ * @param proxy         "host:porta" do proxy de saída; vazio para sair direto. Em produção, a API não tem
+ *                      internet e só alcança os serviços de push por ele.
  */
 @Validated
 @ConfigurationProperties(prefix = "vintem.push")
@@ -27,10 +31,21 @@ public record PushProperties(
 		String chavePrivada,
 		@NotBlank String contato,
 		@NotEmpty List<String> servicos,
-		boolean exigirHttps) {
+		boolean exigirHttps,
+		String proxy) {
 
 	public boolean ativo() {
 		return chavePublica != null && !chavePublica.isBlank() && chavePrivada != null && !chavePrivada.isBlank();
+	}
+
+	/** O proxy de saída, se houver. */
+	public Optional<InetSocketAddress> enderecoDoProxy() {
+		if (proxy == null || proxy.isBlank()) {
+			return Optional.empty();
+		}
+		int doisPontos = proxy.lastIndexOf(':');
+		return Optional.of(InetSocketAddress.createUnresolved(proxy.substring(0, doisPontos).strip(),
+				Integer.parseInt(proxy.substring(doisPontos + 1).strip())));
 	}
 
 	/** O endereço é de um serviço de push conhecido? "web.push.apple.com" vale por "push.apple.com". */

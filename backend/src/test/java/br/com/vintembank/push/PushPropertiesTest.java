@@ -14,7 +14,16 @@ import br.com.vintembank.config.PushProperties;
 class PushPropertiesTest {
 
 	private static final PushProperties PRODUCAO = new PushProperties("x", "y", "https://vintem.exemplo",
-			List.of("push.apple.com", "fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com"), true);
+			List.of("push.apple.com", "fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com"), true, "saida:8888");
+
+	@org.junit.jupiter.api.Test
+	void leOEnderecoDoProxy() {
+		assertThat(PRODUCAO.enderecoDoProxy()).hasValueSatisfying(proxy -> {
+			assertThat(proxy.getHostString()).isEqualTo("saida");
+			assertThat(proxy.getPort()).isEqualTo(8888);
+		});
+		assertThat(new PushProperties("x", "y", "z", List.of("a"), true, "").enderecoDoProxy()).isEmpty();
+	}
 
 	@ParameterizedTest
 	@CsvSource({

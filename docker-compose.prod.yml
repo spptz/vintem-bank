@@ -1,4 +1,4 @@
-# O Vintém Bank completo, como em produção: site, API e banco.
+# O Vintém Bank completo, como em produção: site, API, banco e a porta de saída das notificações.
 #
 #   1. cp .env.prod.example .env.prod   (e preencha as senhas)
 #   2. docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
@@ -49,6 +49,8 @@ services:
       VAPID_CHAVE_PUBLICA: ${VAPID_CHAVE_PUBLICA:-}
       VAPID_CHAVE_PRIVADA: ${VAPID_CHAVE_PRIVADA:-}
       VAPID_CONTATO: https://${DOMINIO:-vintem.localhost}
+      # A API não tem internet: as notificações saem pelo proxy, que só deixa passar para os serviços de push.
+      PUSH_PROXY: saida:8888
       # Quem recebe o HTTPS é o Caddy. Com isto, a API sabe que o acesso original era seguro.
       SERVER_FORWARD_HEADERS_STRATEGY: framework
       # Cabe numa máquina de 1 GB: memória limitada e o coletor de lixo mais econômico.
@@ -92,6 +94,22 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+
+  saida:
+    image: ghcr.io/spptz/vintem-bank-saida:${VERSAO:-latest}
+    build: ./saida
+    restart: unless-stopped
+    # "publica" para alcançar a internet; "interna" para a API alcançá-lo. É o único caminho da API para fora.
+    networks: [publica, interna]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 32m
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8888"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
 networks:
   publica:

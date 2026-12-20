@@ -1,0 +1,4 @@
+^([a-z0-9-]+\.)*push\.apple\.com:443$
+^([a-z0-9-]+\.)*fcm\.googleapis\.com:443$
+^([a-z0-9-]+\.)*push\.services\.mozilla\.com:443$
+^([a-z0-9-]+\.)*notify\.windows\.com:443$
