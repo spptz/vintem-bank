@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 346 automated tests.
+**Status:** live, with 377 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -130,6 +130,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Dates in Brasília time:** "the 18th" means 00:00 to 23:59 in Brasília, even though the database stores UTC. The query uses a half-open interval (`>= start` and `< end`), avoiding the gap left by "until 23:59:59".
 - **The database does the summing:** the summary takes a handful of queries that return a few ready-made rows, instead of every entry in the account. The chart's days and months go to MySQL as a JSON list that `JSON_TABLE` turns into a table, so one query answers for all of them. The boundaries are computed in Brasília time: a Pix at 10 p.m. on the 31st doesn't show up in the following month, as it would with `MONTH(data_hora)` over UTC. Everything is read in the same database snapshot, so the parts always add up to the total.
 - **Categories live outside the transaction:** transactions are never edited, but people change their minds about a category. It sits in its own table, is visible only to the sender and is deleted when the account is closed.
+- **A notice is part of the operation:** it is written in the same database transaction as the transfer, login or password change that caused it, so it can't announce something that was rolled back. The methods that create notices refuse to run outside a transaction.
+- **Notices with a future date:** a limit increase takes 24 hours. Its "now in effect" notice is written at request time, dated for the next day and hidden until then, so no job has to wake up to send it. Cancelling the increase deletes it.
+- **Little is kept about logins:** the notice says "Chrome on Windows", never the IP address or the raw User-Agent, and everything is deleted after 90 days.
 - **Charts without a library:** they are HTML, CSS and SVG. Each month is a real button, and the balance line is driven by a native range input, so keyboard, touch and screen readers work. Category colors can be told apart in any combination, including with color blindness, and every chart has its numbers in text.
 - **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
 - **Known limitation:** page-number pagination needs a total count. That's fast for a personal account; at larger scale, the next step would be cursor-based pagination.
@@ -168,6 +171,8 @@ erDiagram
     CONTA ||--o{ LANCAMENTO : registra
     CONTA ||--o{ CHAVE_PIX : recebe
     CONTA ||--o{ CONTATO : salva
+    CONTA ||--o{ NOTIFICACAO : avisa
+    TRANSACAO ||--o| NOTIFICACAO : causa
     TRANSACAO ||--|{ LANCAMENTO : gera
     TRANSACAO ||--o| CATEGORIA_TRANSFERENCIA : classifica
 
@@ -232,6 +237,16 @@ erDiagram
         boolean via_pix
         varchar comentario
     }
+    NOTIFICACAO {
+        bigint id PK
+        bigint conta_id FK
+        varchar tipo
+        bigint transacao_id FK
+        decimal valor
+        varchar detalhe
+        datetime aparece_em
+        datetime lida_em
+    }
     CATEGORIA_TRANSFERENCIA {
         bigint transacao_id PK, FK
         varchar categoria
@@ -289,6 +304,9 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/pix/transferencias` | Transfers by Pix key (requires `Idempotency-Key`) |
 | `GET` | `/resumo` | Totals, categories, recipients and balance for a month (`?mes=2026-12`) or a year (`?ano=2026`) |
 | `PUT` | `/transacoes/{id}/categoria` | Set or change the category of a transfer you sent |
+| `GET` | `/notificacoes` | Notices from the last 90 days, 20 per page |
+| `GET` | `/notificacoes/nao-lidas` | Number of unread notices |
+| `PUT` | `/notificacoes/lidas` | Mark as read up to a given notice |
 | `GET` `POST` | `/contatos` | Saved contacts and recent recipients; saves a contact |
 | `PUT` `DELETE` | `/contatos/{id}` | Renames or removes a contact |
 | `GET` | `/limites` | Current limit, how much was used and how much is left |
@@ -388,7 +406,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 346 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 377 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 

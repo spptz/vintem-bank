@@ -50,13 +50,13 @@ public class PerfilService {
 	private final ChavePixRepository chavesPix;
 	private final ContatoService contatos;
 	private final ExtratoService extrato;
+	private final NotificacaoService notificacoes;
 	private final TentativasDeSenha tentativas;
 	private final Clock relogio;
 
 	public PerfilService(UsuarioRepository usuarios, ContaRepository contas, EnderecoRepository enderecos,
 			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ContatoService contatos,
-			ExtratoService extrato,
-			 TentativasDeSenha tentativas, Clock relogio) {
+			ExtratoService extrato, NotificacaoService notificacoes, TentativasDeSenha tentativas, Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.enderecos = enderecos;
@@ -64,6 +64,7 @@ public class PerfilService {
 		this.chavesPix = chavesPix;
 		this.contatos = contatos;
 		this.extrato = extrato;
+		this.notificacoes = notificacoes;
 		this.tentativas = tentativas;
 		this.relogio = relogio;
 	}
@@ -112,6 +113,7 @@ public class PerfilService {
 		}
 		exigirQueNaoSejaChavePix(usuario, TipoChavePix.EMAIL, "Seu e-mail é uma chave Pix.");
 		usuario.alterarEmail(email);
+		notificacoes.emailAlterado(contaDe(usuario.getId()));
 	}
 
 	@Transactional
@@ -179,7 +181,7 @@ public class PerfilService {
 				responder(usuario), fotos.findById(usuarioId).map(FotoPerfil::getConteudo).orElse(null),
 				chavesPix.findByContaIdOrderById(conta.getId()).stream().map(ChavePixResponse::de).toList(),
 				contatos.salvos(conta.getId()),
-				ContaResponse.de(conta), extrato.historicoCompleto(conta.getId()));
+				ContaResponse.de(conta), extrato.historicoCompleto(conta.getId()), notificacoes.todas(conta.getId()));
 	}
 
 	/** Uma chave sempre repete o dado do cadastro. Se ele mudasse sozinho, a chave apontaria para um dado antigo. */

@@ -71,6 +71,9 @@ class TransferenciaServiceTest {
 	@Mock
 	private CategoriaRepository categorias;
 
+	@Mock
+	private NotificacaoService notificacoes;
+
 	private Conta maria;
 	private Conta joao;
 
@@ -174,7 +177,7 @@ class TransferenciaServiceTest {
 
 	private TransferenciaService servico(Clock relogio) {
 		return new TransferenciaService(contas, transacoes, lancamentos,
-				new LimiteDeTransferencia(transacoes, REGRAS, GERAL), chavesPix, categorias, relogio);
+				new LimiteDeTransferencia(transacoes, REGRAS, GERAL), chavesPix, categorias, notificacoes, relogio);
 	}
 
 	private static Clock deDia() {

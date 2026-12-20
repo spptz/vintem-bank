@@ -34,15 +34,18 @@ public class LimiteService {
 	private final LimiteDeTransferencia limites;
 	private final LimiteDiarioProperties regras;
 	private final TentativasDeSenha tentativas;
+	private final NotificacaoService notificacoes;
 	private final Clock relogio;
 
 	public LimiteService(UsuarioRepository usuarios, ContaRepository contas, LimiteDeTransferencia limites,
-			LimiteDiarioProperties regras, TentativasDeSenha tentativas, Clock relogio) {
+			LimiteDiarioProperties regras, TentativasDeSenha tentativas, NotificacaoService notificacoes,
+			Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.limites = limites;
 		this.regras = regras;
 		this.tentativas = tentativas;
+		this.notificacoes = notificacoes;
 		this.relogio = relogio;
 	}
 
@@ -83,6 +86,9 @@ public class LimiteService {
 			tentativas.conferirSenha(usuario, senhaAtual, "senhaAtual");
 		}
 		conta.definirLimiteDiario(valor, agora, regras.esperaParaAumentar());
+		notificacoes.aumentoDeLimiteCancelado(conta); // o que estava esperando, se havia, perdeu a vez
+		conta.aumentoPendenteEm(agora)
+				.ifPresent(valeEm -> notificacoes.aumentoDeLimitePedido(conta, valor, valeEm));
 		log.info("Limite diário alterado: conta {}", conta.getId());
 		return responder(conta, agora);
 	}

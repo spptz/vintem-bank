@@ -44,10 +44,12 @@ public class AuthService {
 	private final GeradorNumeroConta geradorNumeroConta;
 	private final TentativasDeSenha tentativas;
 	private final SessaoService sessoes;
+	private final NotificacaoService notificacoes;
 
 	public AuthService(UsuarioRepository usuarios, ContaRepository contas, PasswordEncoder passwordEncoder,
 			AuthenticationManager authenticationManager, TokenService tokenService,
-			GeradorNumeroConta geradorNumeroConta, TentativasDeSenha tentativas, SessaoService sessoes) {
+			GeradorNumeroConta geradorNumeroConta, TentativasDeSenha tentativas, SessaoService sessoes,
+			NotificacaoService notificacoes) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.passwordEncoder = passwordEncoder;
@@ -56,6 +58,7 @@ public class AuthService {
 		this.geradorNumeroConta = geradorNumeroConta;
 		this.tentativas = tentativas;
 		this.sessoes = sessoes;
+		this.notificacoes = notificacoes;
 	}
 
 	/**
@@ -95,9 +98,11 @@ public class AuthService {
 	 *
 	 * noRollbackFor: por padrão, uma exceção desfaz a transação, e o +1 no contador se perderia.
 	 * Aqui queremos o contrário: salvar o contador e só então devolver o erro.
+	 *
+	 * @param userAgent como o navegador se apresentou, para o aviso de novo acesso; pode ser null
 	 */
 	@Transactional(noRollbackFor = { BadCredentialsException.class, LoginBloqueadoException.class })
-	public Autenticacao login(LoginRequest pedido) {
+	public Autenticacao login(LoginRequest pedido, String userAgent) {
 		Optional<Usuario> encontrado = usuarios.travarPorIdentificador(pedido.identificador());
 		encontrado.ifPresent(tentativas::garantirQuePodeTentar);
 
@@ -118,6 +123,7 @@ public class AuthService {
 			throw new ContaEncerradaException();
 		}
 		usuario.registrarLoginComSucesso();
+		notificacoes.novoLogin(conta, userAgent);
 
 		log.info("Login do usuário {}", usuario.getId());
 		return new Autenticacao(responder(usuario, conta), sessoes.iniciar(usuario.getId()));

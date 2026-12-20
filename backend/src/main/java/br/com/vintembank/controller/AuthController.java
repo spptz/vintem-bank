@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -43,8 +44,9 @@ public class AuthController {
 
 	@PostMapping("/login")
 	@Operation(summary = "Entra com e-mail ou CPF e senha; devolve o token e o cookie de sessão")
-	public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest pedido) {
-		return comCookie(ResponseEntity.ok(), authService.login(pedido));
+	public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest pedido,
+			@Parameter(hidden = true) @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+		return comCookie(ResponseEntity.ok(), authService.login(pedido, userAgent));
 	}
 
 	@PostMapping("/refresh")

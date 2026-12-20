@@ -42,14 +42,16 @@ public class PixService {
 	private final ContaRepository contas;
 	private final ChavePixRepository chaves;
 	private final LimiteDeConsultas limiteDeConsultas;
+	private final NotificacaoService notificacoes;
 	private final Clock relogio;
 
 	public PixService(UsuarioRepository usuarios, ContaRepository contas, ChavePixRepository chaves,
-			LimiteDeConsultas limiteDeConsultas, Clock relogio) {
+			LimiteDeConsultas limiteDeConsultas, NotificacaoService notificacoes, Clock relogio) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.chaves = chaves;
 		this.limiteDeConsultas = limiteDeConsultas;
+		this.notificacoes = notificacoes;
 		this.relogio = relogio;
 	}
 
@@ -90,6 +92,7 @@ public class PixService {
 		}
 		Instant agora = Instant.now(relogio).truncatedTo(ChronoUnit.MICROS);
 		ChavePix chave = chaves.save(new ChavePix(conta, tipo, valor, agora));
+		notificacoes.chavePixCadastrada(conta, tipo);
 		log.info("Chave Pix {} cadastrada: conta {}", tipo, conta.getId());
 		return ChavePixResponse.de(chave);
 	}
@@ -101,6 +104,7 @@ public class PixService {
 		ChavePix chave = chaves.findByIdAndContaId(chaveId, conta.getId())
 				.orElseThrow(() -> new RecursoNaoEncontradoException("Chave não encontrada."));
 		chaves.delete(chave);
+		notificacoes.chavePixExcluida(conta, chave.getTipo());
 		log.info("Chave Pix {} excluída: conta {}", chave.getTipo(), conta.getId());
 	}
 

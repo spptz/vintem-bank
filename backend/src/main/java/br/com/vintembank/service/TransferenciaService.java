@@ -41,17 +41,19 @@ public class TransferenciaService {
 	private final LimiteDeTransferencia limites;
 	private final ChavePixRepository chavesPix;
 	private final CategoriaRepository categorias;
+	private final NotificacaoService notificacoes;
 	private final Clock relogio;
 
 	public TransferenciaService(ContaRepository contas, TransacaoRepository transacoes,
 			LancamentoRepository lancamentos, LimiteDeTransferencia limites, ChavePixRepository chavesPix,
-			CategoriaRepository categorias, Clock relogio) {
+			CategoriaRepository categorias, NotificacaoService notificacoes, Clock relogio) {
 		this.contas = contas;
 		this.transacoes = transacoes;
 		this.lancamentos = lancamentos;
 		this.limites = limites;
 		this.chavesPix = chavesPix;
 		this.categorias = categorias;
+		this.notificacoes = notificacoes;
 		this.relogio = relogio;
 	}
 
@@ -140,6 +142,7 @@ public class TransferenciaService {
 		if (categoria != null) {
 			categorias.definir(transacao.getId(), categoria.name());
 		}
+		notificacoes.dinheiroRecebido(transacao);
 
 		log.info("Transferência: transação {}, conta {} → conta {}", transacao.getId(), origem.getId(),
 				destino.getId());

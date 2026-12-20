@@ -96,6 +96,9 @@ vintem:
     # Buscas de destinatário (conta ou chave Pix) sem resultado, por pessoa. Freia quem procura nomes.
     maximo: 20
     periodo: 1h
+  notificacoes:
+    # Os avisos do sininho mais antigos do que isto são apagados toda madrugada.
+    guardar-por: 90d
 
 springdoc:
   swagger-ui:

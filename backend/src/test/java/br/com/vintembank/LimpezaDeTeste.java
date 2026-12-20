@@ -33,6 +33,11 @@ public final class LimpezaDeTeste {
 		jdbc.update("DELETE r FROM refresh_token r JOIN usuario u ON u.id = r.usuario_id WHERE u.email IN (%s)"
 				.formatted(marcadores), parametros);
 		jdbc.update("""
+				DELETE n FROM notificacao n
+				JOIN conta c ON c.id = n.conta_id
+				JOIN usuario u ON u.id = c.usuario_id
+				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
+		jdbc.update("""
 				DELETE l FROM lancamento l
 				JOIN transacao t ON t.id = l.transacao_id
 				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)

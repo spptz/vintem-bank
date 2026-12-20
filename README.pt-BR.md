@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** no ar, com 346 testes automatizados.
+**Status:** no ar, com 377 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -128,6 +128,9 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Datas no horário de Brasília:** "dia 18" é de 00:00 a 23:59 em Brasília, mesmo com o banco em UTC. A consulta usa um intervalo semiaberto (`>= início` e `< fim`), sem a brecha do "até 23:59:59".
 - **Quem soma é o banco:** o resumo faz poucas consultas, que devolvem linhas já prontas, em vez de cada lançamento da conta. Os dias e meses dos gráficos vão para o MySQL como uma lista em JSON, que o `JSON_TABLE` transforma em tabela, e uma consulta responde por todos. As fronteiras são calculadas no horário de Brasília: um Pix das 22h do dia 31 não aparece no mês seguinte, como aconteceria com `MONTH(data_hora)` em UTC. Tudo é lido no mesmo instantâneo do banco, então as partes sempre somam o total.
 - **A categoria fica fora da transação:** transações nunca são editadas, mas a pessoa pode mudar de ideia sobre a categoria. Ela mora numa tabela própria, só quem enviou vê, e é apagada quando a conta é encerrada.
+- **O aviso faz parte da operação:** ele é gravado na mesma transação do banco que a transferência, o login ou a troca de senha que o causou, então nunca anuncia algo que foi desfeito. Os métodos que criam avisos se recusam a rodar fora de uma transação.
+- **Avisos com data no futuro:** um aumento de limite leva 24 horas. O aviso de que ele já vale é gravado no pedido, com a data do dia seguinte, e fica escondido até lá: nenhuma tarefa precisa acordar para enviá-lo. Cancelar o aumento apaga o aviso.
+- **Pouco se guarda sobre os logins:** o aviso diz "Chrome no Windows", nunca o endereço IP nem o User-Agent completo, e tudo é apagado depois de 90 dias.
 - **Gráficos sem biblioteca:** são HTML, CSS e SVG. Cada mês é um botão de verdade, e a linha do saldo é comandada por um `<input type="range">`, então teclado, toque e leitor de tela funcionam. As cores das categorias se distinguem em qualquer combinação, inclusive para daltônicos, e todo gráfico tem os números em texto.
 - **Paginação estável:** a ordem desempata por id, então lançamentos no mesmo instante nunca se repetem nem somem entre uma página e outra. A resposta usa um DTO próprio, não o `Page` do Spring, para o contrato da API não mudar com as versões.
 - **Limite conhecido:** a paginação por número de página precisa contar o total de itens. Para uma conta pessoal, isso é rápido; em escala maior, o próximo passo seria paginação por cursor.
@@ -166,6 +169,8 @@ erDiagram
     CONTA ||--o{ LANCAMENTO : registra
     CONTA ||--o{ CHAVE_PIX : recebe
     CONTA ||--o{ CONTATO : salva
+    CONTA ||--o{ NOTIFICACAO : avisa
+    TRANSACAO ||--o| NOTIFICACAO : causa
     TRANSACAO ||--|{ LANCAMENTO : gera
     TRANSACAO ||--o| CATEGORIA_TRANSFERENCIA : classifica
 
@@ -230,6 +235,16 @@ erDiagram
         boolean via_pix
         varchar comentario
     }
+    NOTIFICACAO {
+        bigint id PK
+        bigint conta_id FK
+        varchar tipo
+        bigint transacao_id FK
+        decimal valor
+        varchar detalhe
+        datetime aparece_em
+        datetime lida_em
+    }
     CATEGORIA_TRANSFERENCIA {
         bigint transacao_id PK, FK
         varchar categoria
@@ -287,6 +302,9 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `POST` | `/pix/transferencias` | Transfere por chave Pix (exige `Idempotency-Key`) |
 | `GET` | `/resumo` | Totais, categorias, destinatários e saldo de um mês (`?mes=2026-12`) ou de um ano (`?ano=2026`) |
 | `PUT` | `/transacoes/{id}/categoria` | Escolhe ou troca a categoria de uma transferência enviada |
+| `GET` | `/notificacoes` | Avisos dos últimos 90 dias, de 20 em 20 |
+| `GET` | `/notificacoes/nao-lidas` | Quantidade de avisos não lidos |
+| `PUT` | `/notificacoes/lidas` | Marca como lidos todos até um certo aviso |
 | `GET` `POST` | `/contatos` | Contatos salvos e destinatários recentes; salva um contato |
 | `PUT` `DELETE` | `/contatos/{id}` | Renomeia ou exclui um contato |
 | `GET` | `/limites` | O limite atual, quanto já foi usado e quanto resta |
@@ -386,7 +404,7 @@ cd backend
 ./mvnw test
 ```
 
-São 346 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 377 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 

@@ -15,7 +15,8 @@ public record MeusDadosResponse(
 		List<ContatoResponse> contatos,
 		ContaResponse conta,
 		@Schema(description = "Histórico completo, do mais recente para o mais antigo")
-		List<ExtratoResponse.Item> lancamentos) {
+		List<ExtratoResponse.Item> lancamentos,
+		@Schema(description = "Avisos dos últimos 90 dias") List<NotificacaoResponse> notificacoes) {
 
 	@Override
 	public String toString() {

@@ -41,10 +41,12 @@ public class SegurancaDaContaService {
 	private final PasswordEncoder passwordEncoder;
 	private final TentativasDeSenha tentativas;
 	private final SessaoService sessoes;
+	private final NotificacaoService notificacoes;
 
 	public SegurancaDaContaService(UsuarioRepository usuarios, ContaRepository contas,
 			FotoPerfilRepository fotos, ChavePixRepository chavesPix, ContatoRepository contatos,
-			CategoriaRepository categorias, PasswordEncoder passwordEncoder, TentativasDeSenha tentativas, SessaoService sessoes) {
+			CategoriaRepository categorias, PasswordEncoder passwordEncoder, TentativasDeSenha tentativas, SessaoService sessoes,
+			NotificacaoService notificacoes) {
 		this.usuarios = usuarios;
 		this.contas = contas;
 		this.fotos = fotos;
@@ -54,6 +56,7 @@ public class SegurancaDaContaService {
 		this.passwordEncoder = passwordEncoder;
 		this.tentativas = tentativas;
 		this.sessoes = sessoes;
+		this.notificacoes = notificacoes;
 	}
 
 	/**
@@ -72,6 +75,7 @@ public class SegurancaDaContaService {
 
 		usuario.alterarSenha(passwordEncoder.encode(novaSenha));
 		sessoes.encerrarOutras(usuarioId, refreshTokenAtual);
+		notificacoes.senhaAlterada(contas.findByUsuarioId(usuarioId).orElseThrow());
 		log.info("Senha alterada: usuário {}", usuarioId);
 	}
 
@@ -86,7 +90,7 @@ public class SegurancaDaContaService {
 	 * Encerra a conta e mantém o histórico, que também pertence a quem recebeu ou enviou dinheiro.
 	 * A foto é apagada: só o dono a via, e ele não entra mais. Não há motivo para guardá-la.
 	 * As chaves Pix também: a conta não recebe mais, e o telefone pode um dia ser de outro cliente.
-	 * E os contatos que ela salvou, que são dados de terceiros, e as categorias, que só ela via.
+	 * E os contatos que ela salvou, que são dados de terceiros, e as categorias e os avisos, que só ela via.
 	 *
 	 * A conta é travada antes de olhar o saldo. Uma transferência chegando no mesmo instante acontece
 	 * antes (e o saldo deixa de ser zero) ou depois (e é recusada, porque a conta já está encerrada).
@@ -104,6 +108,7 @@ public class SegurancaDaContaService {
 		chavesPix.deleteByContaId(conta.getId());
 		contatos.deleteByContaId(conta.getId());
 		categorias.apagarDaConta(conta.getId());
+		notificacoes.apagarDaConta(conta.getId());
 		sessoes.encerrarTodas(usuarioId);
 		log.info("Conta encerrada: usuário {}, conta {}", usuarioId, conta.getId());
 	}
