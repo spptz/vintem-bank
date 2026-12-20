@@ -3,8 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: no iPhone, o site ocupa a tela inteira, inclusive atrás do relógio e da linha de
+         arrastar. O CSS usa env(safe-area-inset-*) para não deixar nada importante embaixo deles. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0F2747" />
+
+    <!-- Para quando alguém adiciona o site à tela de início (vira um "app" sem barra do navegador). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Vintém" />
+    <!-- O relógio e a bateria ficam brancos, por cima da faixa marinho que o index.css desenha. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="description" content="Vintém Bank, banco digital fictício feito como projeto de estudo." />
     <title>Vintém Bank</title>
 

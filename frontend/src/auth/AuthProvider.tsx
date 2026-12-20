@@ -103,6 +103,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [aplicar, renovar, encerrarLocalmente],
   )
 
+  const requisitarSemRenovar = useCallback(
+    <T,>(caminho: string, opcoes: OpcoesDeRequisicao = {}): Promise<T> =>
+      requisitar<T>(caminho, { ...opcoes, token: token.current ?? undefined }),
+    [],
+  )
+
   const encerrarConta = useCallback(
     async (senha: string) => {
       await requisitarAutenticado<void>('/auth/encerrar-conta', { method: 'POST', corpo: { senha } })
@@ -120,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // useMemo evita criar um objeto novo a cada render, o que faria
   // todos os componentes que usam useAuth() renderizarem de novo à toa.
   const valor = useMemo<ValorDaAuth>(
-    () => ({ estado, entrar, cadastrar, sair, encerrarConta, atualizarUsuario, requisitarAutenticado }),
-    [estado, entrar, cadastrar, sair, encerrarConta, atualizarUsuario, requisitarAutenticado],
+    () => ({ estado, entrar, cadastrar, sair, encerrarConta, atualizarUsuario, requisitarAutenticado, requisitarSemRenovar }),
+    [estado, entrar, cadastrar, sair, encerrarConta, atualizarUsuario, requisitarAutenticado, requisitarSemRenovar],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

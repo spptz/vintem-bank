@@ -117,6 +117,19 @@ export const IconeResumo = (p: P) => (
   </Icone>
 )
 
+export const IconeSino = (p: P) => (
+  <Icone {...p}>
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />
+  </Icone>
+)
+
+export const IconeEscudo = (p: P) => (
+  <Icone {...p}>
+    <path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z" />
+    <path d="m9 12 2 2 4-4" />
+  </Icone>
+)
+
 export const IconeSaida = (p: P) => (
   <Icone {...p}>
     <path d="M7 17 17 7M9 7h8v8" />

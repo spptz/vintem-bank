@@ -27,6 +27,19 @@
 @layer base {
   body {
     @apply bg-fundo font-sans text-tinta antialiased;
+    /* No iPhone, o espaço do relógio e da bateria (e das laterais, deitado). Fora dele, tudo vale 0. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+
+  /* Uma faixa marinho atrás do relógio, em todas as telas: o texto dele é sempre branco, e sumiria
+     no fundo claro. "fixed" faz a faixa ficar no lugar quando a página rola. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    height: env(safe-area-inset-top);
+    @apply bg-marinho;
   }
 
   h1,

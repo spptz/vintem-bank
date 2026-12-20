@@ -74,7 +74,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Adjustable daily transfer limit
 - [x] Summary dashboard, by month or year: spending by category, money in and out, balance over time and who you sent the most to
 - [x] Private category on transfers and Pix, with a statement filter
-- [ ] Notifications
+- [x] Notifications: received money and security changes, with a "Wasn't you?" shortcut
 - [ ] Admin panel, with refunds
 
 ## Technical decisions
@@ -429,7 +429,7 @@ There are 377 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Front end: Pix, messages and daily limit
 - [x] Saved contacts and recent recipients
 - [x] Summary dashboard with charts and categories
-- [ ] Notifications
+- [x] Notifications
 - [ ] Admin panel and refunds
 
 ## Author

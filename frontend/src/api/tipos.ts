@@ -227,6 +227,39 @@ export interface Resumo {
   saldos: SaldoNoDia[]
 }
 
+export type TipoNotificacao =
+  | 'DINHEIRO_RECEBIDO'
+  | 'NOVO_LOGIN'
+  | 'SENHA_ALTERADA'
+  | 'EMAIL_ALTERADO'
+  | 'AUMENTO_DE_LIMITE_PEDIDO'
+  | 'LIMITE_AUMENTADO'
+  | 'CHAVE_PIX_CADASTRADA'
+  | 'CHAVE_PIX_EXCLUIDA'
+
+/** Um aviso do sininho, já com o texto pronto. */
+export interface Notificacao {
+  id: number
+  tipo: TipoNotificacao
+  titulo: string
+  mensagem: string
+  /** Separado do texto, para a tela poder ocultá-lo. */
+  valor: number | null
+  dataHora: string
+  lida: boolean
+  /** Pede o atalho "Não foi você?". */
+  seguranca: boolean
+  transacaoId: number | null
+}
+
+/** GET /notificacoes?pagina=N */
+export interface Notificacoes {
+  itens: Notificacao[]
+  pagina: number
+  totalPaginas: number
+  naoLidas: number
+}
+
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */
 export interface Problema {
   type?: string

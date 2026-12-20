@@ -5,6 +5,7 @@ import { RotaProtegida, SomenteVisitante } from './auth/Guardas'
 import { LayoutAcesso } from './layouts/LayoutAcesso'
 import { LayoutApp } from './layouts/LayoutApp'
 import { Cadastro } from './pages/Cadastro'
+import { Avisos } from './pages/Avisos'
 import { Comprovante } from './pages/Comprovante'
 import { Entrar } from './pages/Entrar'
 import { Extrato } from './pages/Extrato'
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="/" element={<Inicio />} />
                 <Route path="/extrato" element={<Extrato />} />
                 <Route path="/resumo" element={<Resumo />} />
+                <Route path="/avisos" element={<Avisos />} />
                 <Route path="/comprovantes/:id" element={<Comprovante />} />
                 <Route path="/transferir" element={<Movimentar />} />
                 <Route path="/perfil" element={<Perfil />} />

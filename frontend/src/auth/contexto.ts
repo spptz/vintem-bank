@@ -23,6 +23,11 @@ export interface ValorDaAuth {
   atualizarUsuario(mudancas: Partial<Usuario>): void
   /** Como `requisitar`, mas manda o token e renova a sessão se ele tiver vencido. */
   requisitarAutenticado<T>(caminho: string, opcoes?: OpcoesDeRequisicao): Promise<T>
+  /**
+   * Manda o token, mas nunca renova a sessão: com o token vencido, só falha. Para pedidos que o site faz
+   * sozinho, sem a pessoa pedir; eles não podem contar como "a pessoa está usando".
+   */
+  requisitarSemRenovar<T>(caminho: string, opcoes?: OpcoesDeRequisicao): Promise<T>
 }
 
 export const AuthContext = createContext<ValorDaAuth | null>(null)

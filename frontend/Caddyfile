@@ -61,7 +61,7 @@
 		# Content-Security-Policy: a lista do que a página pode carregar. Mesmo que alguém consiga injetar
 		# HTML, um <script> no meio da página ou vindo de outro endereço não roda, e os dados não têm
 		# para onde ser enviados. "blob:" em img-src é a foto de perfil, montada na memória.
-		header >Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+		header >Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 		# Os arquivos em /assets têm um código no nome que muda junto com o conteúdo: podem ficar guardados
 		# para sempre. A página em si é sempre conferida, para uma versão nova aparecer na hora.

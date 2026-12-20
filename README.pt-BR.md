@@ -72,7 +72,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Limite diário de transferência, ajustável
 - [x] Painel de resumo, por mês ou por ano: gastos por categoria, o que entrou e saiu, evolução do saldo e para quem você mais enviou
 - [x] Categoria particular nas transferências e no Pix, com filtro no extrato
-- [ ] Notificações
+- [x] Notificações: dinheiro recebido e mudanças de segurança, com o atalho "Não foi você?"
 - [ ] Painel de administração, com estorno
 
 ## Decisões técnicas
@@ -427,7 +427,7 @@ São 377 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Front-end: Pix, comentário e limite diário
 - [x] Contatos salvos e destinatários recentes
 - [x] Painel de resumo com gráficos e categorias
-- [ ] Notificações
+- [x] Notificações
 - [ ] Painel de administração e estorno
 
 ## Autor
