@@ -513,3 +513,7 @@ São 430 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 ## Autor
 
 Feito por **Lucas Erick**, estudante de Engenharia de Software na PUC Minas.
+
+## Licença
+
+[MIT](LICENSE): use, altere e compartilhe o código à vontade, mantendo o aviso de copyright. Ele vem sem garantia nenhuma.

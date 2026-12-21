@@ -515,3 +515,7 @@ There are 430 tests: unit tests (JUnit and Mockito, no database) and integration
 ## Author
 
 Built by **Lucas Erick**, Software Engineering student at PUC Minas (Brazil).
+
+## License
+
+[MIT](LICENSE): use, change and share the code freely, keeping the copyright notice. It comes with no warranty.
