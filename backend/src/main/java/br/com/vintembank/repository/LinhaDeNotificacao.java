@@ -7,7 +7,7 @@ import br.com.vintembank.entity.TipoNotificacao;
 
 /**
  * Um aviso como sai do banco, já com os dados da transação, numa consulta só.
- * Os campos da transação são nulos nos avisos de segurança.
+ * Os campos da transação são nulos nos avisos de segurança. No estorno, a origem é quem devolveu.
  */
 public record LinhaDeNotificacao(
 		Long id,
@@ -19,5 +19,6 @@ public record LinhaDeNotificacao(
 		Long transacaoId,
 		BigDecimal valorRecebido,
 		Boolean viaPix,
-		String nomeOrigem) {
+		String nomeOrigem,
+		String nomeDestino) {
 }

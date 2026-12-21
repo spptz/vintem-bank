@@ -43,6 +43,11 @@ public final class LimpezaDeTeste {
 				JOIN usuario u ON u.id = c.usuario_id
 				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
 		jdbc.update("""
+				DELETE a FROM acao_admin a
+				JOIN conta c ON c.id = a.conta_id
+				JOIN usuario u ON u.id = c.usuario_id
+				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
+		jdbc.update("""
 				DELETE l FROM lancamento l
 				JOIN transacao t ON t.id = l.transacao_id
 				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
@@ -54,6 +59,12 @@ public final class LimpezaDeTeste {
 				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
 				JOIN usuario u ON u.id = c.usuario_id
 				WHERE u.email IN (%s)""".formatted(marcadores), parametros);
+		// Os estornos primeiro: eles apontam para a transferência original.
+		jdbc.update("""
+				DELETE t FROM transacao t
+				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)
+				JOIN usuario u ON u.id = c.usuario_id
+				WHERE t.estorno_de IS NOT NULL AND u.email IN (%s)""".formatted(marcadores), parametros);
 		jdbc.update("""
 				DELETE t FROM transacao t
 				JOIN conta c ON c.id IN (t.conta_origem_id, t.conta_destino_id)

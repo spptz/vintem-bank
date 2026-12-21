@@ -35,6 +35,10 @@ public record NotificacaoResponse(
 		case LIMITE_AUMENTADO -> "Seu limite diário aumentou";
 		case CHAVE_PIX_CADASTRADA -> "Chave Pix cadastrada";
 		case CHAVE_PIX_EXCLUIDA -> "Chave Pix excluída";
+		case ESTORNO_RECEBIDO -> "Estorno recebido";
+		case ESTORNO_DEBITADO -> "Transferência estornada";
+		case CONTA_BLOQUEADA -> "Sua conta foi bloqueada";
+		case CONTA_DESBLOQUEADA -> "Sua conta foi desbloqueada";
 		};
 	}
 
@@ -47,6 +51,11 @@ public record NotificacaoResponse(
 		case AUMENTO_DE_LIMITE_PEDIDO -> "O novo limite diário começa a valer em " + n.detalhe() + ".";
 		case LIMITE_AUMENTADO -> "O novo limite já está valendo.";
 		case CHAVE_PIX_CADASTRADA, CHAVE_PIX_EXCLUIDA -> "Tipo: " + n.detalhe() + ".";
+		// No estorno, a origem é quem devolveu (quem tinha recebido) e o destino, quem tinha enviado.
+		case ESTORNO_RECEBIDO -> "Devolução da sua transferência para " + n.nomeOrigem() + ".";
+		case ESTORNO_DEBITADO -> "O valor que " + n.nomeDestino() + " tinha enviado foi devolvido.";
+		case CONTA_BLOQUEADA -> "Transferências e Pix estão suspensos. Você ainda vê o saldo e o extrato.";
+		case CONTA_DESBLOQUEADA -> "Você já pode transferir de novo.";
 		};
 	}
 

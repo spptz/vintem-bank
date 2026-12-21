@@ -48,17 +48,28 @@ public class TransacaoService {
 			Lancamento lancamento = lancamentos.findByTransacaoIdAndContaId(transacao.getId(), contaId).orElseThrow();
 			return ComprovanteDepositoResponse.de(transacao, lancamento);
 		}
-		Categoria categoria = enviou(transacao, contaId)
-				? categorias.daTransacao(transacaoId).orElse(Categoria.OUTROS)
+		return comprovanteDe(transacao, contaId);
+	}
+
+	/**
+	 * O comprovante como esta conta o vê: a categoria só aparece para quem enviou uma transferência.
+	 * @param contaId null para quem não é parte (um administrador): sem categoria
+	 */
+	public ComprovanteTransferenciaResponse comprovanteDe(Transacao transacao, Long contaId) {
+		Categoria categoria = contaId != null && transacao.getTipo() == TipoTransacao.TRANSFERENCIA
+				&& enviou(transacao, contaId)
+				? categorias.daTransacao(transacao.getId()).orElse(Categoria.OUTROS)
 				: null;
-		return ComprovanteTransferenciaResponse.de(transacao, categoria);
+		return ComprovanteTransferenciaResponse.de(transacao, categoria,
+				transacoes.findByEstornoDeId(transacao.getId()).orElse(null));
 	}
 
 	/** Troca a categoria de uma transferência enviada. A transação em si não muda. */
 	@Transactional
 	public void categorizar(Long usuarioId, Long transacaoId, Categoria categoria) {
 		Long contaId = contaDe(usuarioId);
-		if (!enviou(buscar(transacaoId, contaId), contaId)) {
+		Transacao transacao = buscar(transacaoId, contaId);
+		if (transacao.getTipo() != TipoTransacao.TRANSFERENCIA || !enviou(transacao, contaId)) {
 			throw new RegraDeNegocioException("Só dá para escolher a categoria do dinheiro que você enviou.");
 		}
 		categorias.definir(transacaoId, categoria.name());

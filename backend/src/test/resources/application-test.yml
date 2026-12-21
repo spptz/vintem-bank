@@ -9,6 +9,9 @@ vintem:
     chave-privada: yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw
     exigir-https: false
     servicos: [push.apple.com, fcm.googleapis.com, localhost]
+    # A rodada de cada minuto rodaria no meio dos testes e entraria na contagem de consultas do ExtratoTest.
+    # O PushTest chama enviarPendentes() direto quando precisa dela.
+    intervalo: 1h
   # Todos os testes saem do mesmo endereço, então o limite atrapalharia. Ele é testado em LimitePorOrigemTest.
   limite-por-origem:
     falhas:

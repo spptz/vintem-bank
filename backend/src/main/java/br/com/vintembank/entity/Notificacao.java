@@ -77,8 +77,12 @@ public class Notificacao {
 
 	/** Para quem recebeu. O nome de quem enviou e o valor vêm da própria transação. */
 	public static Notificacao dinheiroRecebido(Transacao transacao) {
-		return new Notificacao(transacao.getContaDestino(), TipoNotificacao.DINHEIRO_RECEBIDO, transacao, null, null,
-				transacao.getDataHora());
+		return deDinheiro(transacao.getContaDestino(), TipoNotificacao.DINHEIRO_RECEBIDO, transacao);
+	}
+
+	/** Um aviso sobre uma transação (o valor e os nomes vêm dela) para uma das duas contas. */
+	public static Notificacao deDinheiro(Conta conta, TipoNotificacao tipo, Transacao transacao) {
+		return new Notificacao(conta, tipo, transacao, null, null, transacao.getDataHora());
 	}
 
 	/**

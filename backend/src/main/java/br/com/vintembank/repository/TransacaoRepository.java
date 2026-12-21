@@ -16,10 +16,17 @@ public interface TransacaoRepository extends RepositorioSomenteInclusao<Transaca
 
 	Optional<Transacao> findByChaveIdempotencia(String chaveIdempotencia);
 
-	/** Quanto já saiu desta conta em transferências desde um momento (para o limite noturno). */
+	/** O estorno que devolveu esta transferência, se houver. */
+	Optional<Transacao> findByEstornoDeId(Long transacaoId);
+
+	/**
+	 * Quanto já saiu desta conta em transferências desde um momento (para os limites). Um estorno não conta:
+	 * quem o faz é o banco, e ele não pode tirar o limite de quem só devolveu o dinheiro.
+	 */
 	@Query("""
 			select coalesce(sum(t.valor), 0) from Transacao t
-			where t.contaOrigem.id = :contaId and t.dataHora >= :desde""")
+			where t.contaOrigem.id = :contaId and t.dataHora >= :desde
+				and t.tipo = br.com.vintembank.entity.TipoTransacao.TRANSFERENCIA""")
 	BigDecimal somarEnviadoDesde(@Param("contaId") Long contaId, @Param("desde") Instant desde);
 
 	/**
@@ -32,6 +39,7 @@ public interface TransacaoRepository extends RepositorioSomenteInclusao<Transaca
 			select new br.com.vintembank.dto.ContatosResponse$Recente(titular.nome, destino.numero)
 			from Transacao t join t.contaDestino destino join destino.usuario titular
 			where t.contaOrigem.id = :contaId
+				and t.tipo = br.com.vintembank.entity.TipoTransacao.TRANSFERENCIA
 				and destino.status = br.com.vintembank.entity.StatusConta.ATIVA
 				and not exists (
 					select 1 from Contato c where c.conta.id = :contaId and c.contaContato.id = destino.id)

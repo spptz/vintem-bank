@@ -79,6 +79,24 @@ public class NotificacaoService {
 		avisar(conta, TipoNotificacao.NOVO_LOGIN, Aparelho.descrever(userAgent));
 	}
 
+	/** Os dois lados de um estorno: quem recebe o dinheiro de volta e quem o devolve. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void estorno(Transacao estorno) {
+		notificacoes.save(Notificacao.deDinheiro(estorno.getContaDestino(), TipoNotificacao.ESTORNO_RECEBIDO, estorno));
+		notificacoes.save(Notificacao.deDinheiro(estorno.getContaOrigem(), TipoNotificacao.ESTORNO_DEBITADO, estorno));
+		eventos.publishEvent(new NotificacaoCriada());
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void contaBloqueada(Conta conta) {
+		avisar(conta, TipoNotificacao.CONTA_BLOQUEADA, null);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void contaDesbloqueada(Conta conta) {
+		avisar(conta, TipoNotificacao.CONTA_DESBLOQUEADA, null);
+	}
+
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void senhaAlterada(Conta conta) {
 		avisar(conta, TipoNotificacao.SENHA_ALTERADA, null);

@@ -8,7 +8,7 @@
 
 Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
-**Status:** no ar, com 405 testes automatizados.
+**Status:** no ar, com 430 testes automatizados.
 
 > **Aviso:** projeto pessoal, feito para estudo. Não é uma instituição financeira, não movimenta dinheiro real e usa apenas dados falsos. Não cadastre dados pessoais verdadeiros.
 
@@ -135,6 +135,9 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - **Web Push sem biblioteca:** a criptografia da RFC 8291 e a assinatura VAPID usam só o que vem no Java 21, e um teste confere o resultado com o exemplo da própria RFC, byte a byte. Outro teste faz o papel do celular: um serviço de push falso recebe a mensagem, e o teste a decifra.
 - **O servidor só chama serviços de push conhecidos:** o endereço vem do navegador, então, sem uma lista (Apple, Google, Mozilla e Microsoft, só HTTPS), qualquer um faria o servidor chamar o endereço que quisesse (SSRF).
 - **A API não tem internet:** ela mora numa rede interna, e a única saída é um proxy minúsculo (tinyproxy, 32 MB) que só deixa passar HTTPS para os quatro serviços de push. Se a API um dia fosse invadida, ainda assim não conseguiria mandar dados para lugar nenhum. A lista de liberados existe duas vezes: no código e na rede.
+- **O estorno nunca reescreve a história:** ele é uma transação nova, no sentido contrário, que aponta para a original. Um `UNIQUE` nessa ligação faz o próprio banco recusar um segundo estorno, e dez tentativas ao mesmo tempo deixam passar exatamente uma. Funciona mesmo com a conta de quem recebeu bloqueada, que é o caso típico de golpe: bloqueia o golpista e devolve o dinheiro à vítima. Se o dinheiro já foi gasto, é recusado, dizendo quanto falta; o saldo nunca fica negativo.
+- **O papel de administrador é conferido a cada pedido:** ele não vai no token, então tirar o papel vale na hora, e não só quando o token vencer. Quem não é administrador recebe 404 na área inteira, como se ela não existisse. O único jeito de virar administrador é um comando rodado no servidor (`scripts/servidor/admin.sh`).
+- **O administrador também deixa rastro:** cada bloqueio, desbloqueio e estorno fica guardado com o motivo, e também cada vez que ele só olha o extrato ou um comprovante de alguém. Como as transações, esse registro nunca é alterado nem apagado.
 - **O push sai depois da confirmação:** numa outra thread, então uma transferência nunca espera a Apple. Uma transferência desfeita nunca chega ao celular, e o `SKIP LOCKED` impede que dois envios mandem o mesmo aviso duas vezes.
 - **Gráficos sem biblioteca:** são HTML, CSS e SVG. Cada mês é um botão de verdade, e a linha do saldo é comandada por um `<input type="range">`, então teclado, toque e leitor de tela funcionam. As cores das categorias se distinguem em qualquer combinação, inclusive para daltônicos, e todo gráfico tem os números em texto.
 - **Paginação estável:** a ordem desempata por id, então lançamentos no mesmo instante nunca se repetem nem somem entre uma página e outra. A resposta usa um DTO próprio, não o `Page` do Spring, para o contrato da API não mudar com as versões.
@@ -177,6 +180,9 @@ erDiagram
     CONTA ||--o{ NOTIFICACAO : avisa
     TRANSACAO ||--o| NOTIFICACAO : causa
     TRANSACAO ||--|{ LANCAMENTO : gera
+    TRANSACAO ||--o| TRANSACAO : estorna
+    USUARIO ||--o{ ACAO_ADMIN : registra
+    CONTA ||--o{ ACAO_ADMIN : afeta
     TRANSACAO ||--o| CATEGORIA_TRANSFERENCIA : classifica
 
     USUARIO {
@@ -190,6 +196,7 @@ erDiagram
         datetime bloqueado_ate
         varchar telefone
         datetime foto_atualizada_em
+        varchar papel
     }
     FOTO_PERFIL {
         bigint usuario_id PK, FK
@@ -239,6 +246,7 @@ erDiagram
         varchar chave_idempotencia UK
         boolean via_pix
         varchar comentario
+        bigint estorno_de FK, UK
     }
     NOTIFICACAO {
         bigint id PK
@@ -249,6 +257,15 @@ erDiagram
         varchar detalhe
         datetime aparece_em
         datetime lida_em
+    }
+    ACAO_ADMIN {
+        bigint id PK
+        bigint admin_id FK
+        varchar tipo
+        bigint conta_id FK
+        bigint transacao_id FK
+        varchar motivo
+        datetime data_hora
     }
     CATEGORIA_TRANSFERENCIA {
         bigint transacao_id PK, FK
@@ -312,6 +329,12 @@ Documentação interativa (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `PUT` | `/notificacoes/lidas` | Marca como lidos todos até um certo aviso |
 | `GET` | `/push/chave-publica` | Chave VAPID para o navegador se inscrever |
 | `POST` `DELETE` | `/push/inscricoes` | Liga ou desliga os avisos neste aparelho |
+| `GET` | `/admin/contas` | (admin) Procura contas por nome, e-mail, CPF ou número |
+| `GET` | `/admin/contas/{numero}` `/extrato` | (admin) Uma conta, o histórico e o extrato dela |
+| `POST` `DELETE` | `/admin/contas/{numero}/bloqueio` | (admin) Bloqueia ou desbloqueia, com motivo |
+| `GET` | `/admin/transacoes/{id}` | (admin) Qualquer comprovante |
+| `POST` | `/admin/transacoes/{id}/estorno` | (admin) Estorna uma transferência |
+| `GET` | `/admin/acoes` | (admin) O registro de tudo o que os administradores fizeram |
 | `GET` `POST` | `/contatos` | Contatos salvos e destinatários recentes; salva um contato |
 | `PUT` `DELETE` | `/contatos/{id}` | Renomeia ou exclui um contato |
 | `GET` | `/limites` | O limite atual, quanto já foi usado e quanto resta |
@@ -413,7 +436,7 @@ cd backend
 ./mvnw test
 ```
 
-São 405 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
+São 430 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que sobem a aplicação inteira contra um MySQL descartável no Docker (Testcontainers). Sem Docker, os de integração são pulados.
 
 ## Etapas
 

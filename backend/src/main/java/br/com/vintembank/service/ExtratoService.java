@@ -54,15 +54,19 @@ public class ExtratoService {
 	@Transactional(readOnly = true)
 	public ExtratoResponse consultar(Long usuarioId, LocalDate inicio, LocalDate fim, Categoria categoria, int pagina,
 			int tamanho) {
-		validarPaginacao(pagina, tamanho);
-
-		ZoneId fuso = geral.fusoHorario();
-		// "Hoje" é o dia em Brasília, não em UTC: às 22h do dia 18 em Brasília, em UTC já é dia 19.
-		LocalDate hoje = LocalDate.ofInstant(relogio.instant(), fuso);
-		PeriodoDoExtrato periodo = PeriodoDoExtrato.resolver(inicio, fim, hoje);
-
 		Long contaId = contas.idPorUsuario(usuarioId)
 				.orElseThrow(() -> new IllegalStateException("Usuário " + usuarioId + " sem conta."));
+		return consultarConta(contaId, inicio, fim, categoria, pagina, tamanho);
+	}
+
+	/** O extrato de uma conta qualquer. Só para quem já conferiu que pode vê-la (o painel de administração). */
+	@Transactional(readOnly = true)
+	public ExtratoResponse consultarConta(Long contaId, LocalDate inicio, LocalDate fim, Categoria categoria,
+			int pagina, int tamanho) {
+		validarPaginacao(pagina, tamanho);
+		ZoneId fuso = geral.fusoHorario();
+		// "Hoje" é o dia em Brasília, não em UTC: às 22h do dia 18 em Brasília, em UTC já é dia 19.
+		PeriodoDoExtrato periodo = PeriodoDoExtrato.resolver(inicio, fim, LocalDate.ofInstant(relogio.instant(), fuso));
 		Page<LinhaDoExtrato> linhas = lancamentos.extrato(contaId, periodo.inicioEm(fuso),
 				periodo.fimExclusivoEm(fuso), categoria, PageRequest.of(pagina - 1, tamanho));
 
@@ -86,6 +90,14 @@ public class ExtratoService {
 	private static Item paraItem(LinhaDoExtrato linha) {
 		if (linha.tipoTransacao() == TipoTransacao.DEPOSITO) {
 			return item(linha, "Depósito", null);
+		}
+		if (linha.tipoTransacao() == TipoTransacao.ESTORNO) {
+			// No estorno, a origem é quem devolveu e o destino, quem tinha enviado a transferência.
+			return linha.tipo() == TipoLancamento.CREDITO
+					? item(linha, "Estorno da transferência para " + linha.nomeOrigem(),
+							new Contraparte(linha.nomeOrigem(), linha.contaOrigem()))
+					: item(linha, "Estorno da transferência de " + linha.nomeDestino(),
+							new Contraparte(linha.nomeDestino(), linha.contaDestino()));
 		}
 		// "Pix enviado", mas "Transferência enviada".
 		if (linha.tipo() == TipoLancamento.DEBITO) {

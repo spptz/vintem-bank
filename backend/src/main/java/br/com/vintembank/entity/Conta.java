@@ -196,6 +196,45 @@ public class Conta {
 		status = StatusConta.ENCERRADA;
 	}
 
+	// ---------- administração ----------
+
+	public void bloquear() {
+		switch (status) {
+		case ATIVA -> status = StatusConta.BLOQUEADA;
+		case BLOQUEADA -> throw new RegraDeNegocioException("Esta conta já está bloqueada.");
+		case ENCERRADA -> throw new RegraDeNegocioException("Esta conta foi encerrada.");
+		}
+	}
+
+	public void desbloquear() {
+		if (status != StatusConta.BLOQUEADA) {
+			throw new RegraDeNegocioException("Esta conta não está bloqueada.");
+		}
+		status = StatusConta.ATIVA;
+	}
+
+	/**
+	 * Tira o valor de um estorno. Diferente de debitar, vale também com a conta bloqueada: o caso típico é
+	 * bloquear quem aplicou um golpe e devolver o dinheiro a quem caiu nele.
+	 */
+	public void debitarNoEstorno(BigDecimal valor) {
+		if (status == StatusConta.ENCERRADA) {
+			throw new RegraDeNegocioException("A conta que recebeu foi encerrada: não há de onde tirar o valor.");
+		}
+		if (saldo.compareTo(valor) < 0) {
+			throw new RegraDeNegocioException("A conta que recebeu não tem saldo para o estorno. Faltam %s."
+					.formatted(Dinheiro.formatar(valor.subtract(saldo))));
+		}
+		saldo = saldo.subtract(valor);
+	}
+
+	public void creditarNoEstorno(BigDecimal valor) {
+		if (status == StatusConta.ENCERRADA) {
+			throw new RegraDeNegocioException("A conta que enviou foi encerrada: não há para onde devolver.");
+		}
+		saldo = saldo.add(valor);
+	}
+
 	public boolean estaEncerrada() {
 		return status == StatusConta.ENCERRADA;
 	}

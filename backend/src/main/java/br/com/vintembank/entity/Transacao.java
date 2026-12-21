@@ -62,6 +62,11 @@ public class Transacao {
 	@Column(name = "via_pix", nullable = false)
 	private boolean viaPix;
 
+	/** No estorno, a transferência que ele devolve. Nula nos outros tipos. */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "estorno_de")
+	private Transacao estornoDe;
+
 	/** Recado opcional de quem enviou. Os dois lados veem. */
 	@Column(length = 140)
 	private String comentario;
@@ -98,6 +103,17 @@ public class Transacao {
 	}
 
 	/**
+	 * Devolve uma transferência: o dinheiro faz o caminho contrário, de quem recebeu para quem enviou.
+	 * A original não muda; o estorno aponta para ela.
+	 */
+	public static Transacao estorno(Transacao original, Instant dataHora, String chaveIdempotencia) {
+		Transacao estorno = new Transacao(TipoTransacao.ESTORNO, original.valor, original.contaDestino,
+				original.contaOrigem, dataHora, chaveIdempotencia, false, null);
+		estorno.estornoDe = original;
+		return estorno;
+	}
+
+	/**
 	 * Para a idempotência: diz se esta transação é o mesmo depósito que está sendo pedido de novo.
 	 * compareTo, e não equals, porque para BigDecimal 150.0 e 150.00 não são "equals".
 	 */
@@ -114,6 +130,10 @@ public class Transacao {
 				&& Objects.equals(this.comentario, comentario)
 				&& Objects.equals(contaDestino.getId(), destino.getId())
 				&& this.valor.compareTo(valor) == 0;
+	}
+
+	public Transacao getEstornoDe() {
+		return estornoDe;
 	}
 
 	public Long getId() {

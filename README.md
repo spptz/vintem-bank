@@ -8,7 +8,7 @@
 
 A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
-**Status:** live, with 405 automated tests.
+**Status:** live, with 430 automated tests.
 
 > **Disclaimer:** personal study project. It is not a financial institution, moves no real money and uses only fake data. Do not register real personal data.
 
@@ -137,6 +137,9 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - **Web Push without a library:** the RFC 8291 encryption and the VAPID signature use only what ships with Java 21, and a test checks the result against the RFC's own example, byte for byte. Another test plays the phone: a fake push service receives the message, and the test decrypts it.
 - **The server only calls push services it knows:** the address comes from the browser, so without an allowlist (Apple, Google, Mozilla, Microsoft, HTTPS only) anyone could make the server send requests wherever they wanted (SSRF).
 - **The API has no internet access:** it lives on an internal network, and the only way out is a tiny proxy (tinyproxy, 32 MB) that lets through HTTPS to the four push services and nothing else. If the API were ever compromised, it still could not send data anywhere. The allowlist exists twice: in the code and in the network.
+- **Refunds never rewrite history:** a refund is a new transaction going the other way, pointing to the original. A `UNIQUE` on that link makes the database itself refuse a second refund, and ten simultaneous attempts let exactly one through. It works even when the receiving account is blocked, which is the typical scam case: block the scammer, give the money back to the victim. If the money was already spent, it is refused with how much is missing; balances never go negative.
+- **The admin role is checked on every request:** it isn't in the token, so removing it takes effect immediately, not when the token expires. Non-admins get 404 for the whole area, as if it didn't exist. The only way to become an admin is a command run on the server (`scripts/servidor/admin.sh`).
+- **Admins leave a trail too:** every block, unblock and refund is stored with its reason, and so is every time an admin merely looks at someone's statement or receipt. Like transactions, that log is never edited or deleted.
 - **Pushes go out after the commit:** in another thread, so a transfer never waits for Apple. A rolled-back transfer never reaches the phone, and `SKIP LOCKED` keeps two senders from delivering the same notice twice.
 - **Charts without a library:** they are HTML, CSS and SVG. Each month is a real button, and the balance line is driven by a native range input, so keyboard, touch and screen readers work. Category colors can be told apart in any combination, including with color blindness, and every chart has its numbers in text.
 - **Stable pagination:** ordering breaks ties by id, so entries with the same timestamp never repeat or vanish between pages. Responses use a dedicated DTO instead of Spring's `Page`, so the API contract doesn't change across versions.
@@ -179,6 +182,9 @@ erDiagram
     CONTA ||--o{ NOTIFICACAO : avisa
     TRANSACAO ||--o| NOTIFICACAO : causa
     TRANSACAO ||--|{ LANCAMENTO : gera
+    TRANSACAO ||--o| TRANSACAO : estorna
+    USUARIO ||--o{ ACAO_ADMIN : registra
+    CONTA ||--o{ ACAO_ADMIN : afeta
     TRANSACAO ||--o| CATEGORIA_TRANSFERENCIA : classifica
 
     USUARIO {
@@ -192,6 +198,7 @@ erDiagram
         datetime bloqueado_ate
         varchar telefone
         datetime foto_atualizada_em
+        varchar papel
     }
     FOTO_PERFIL {
         bigint usuario_id PK, FK
@@ -241,6 +248,7 @@ erDiagram
         varchar chave_idempotencia UK
         boolean via_pix
         varchar comentario
+        bigint estorno_de FK, UK
     }
     NOTIFICACAO {
         bigint id PK
@@ -251,6 +259,15 @@ erDiagram
         varchar detalhe
         datetime aparece_em
         datetime lida_em
+    }
+    ACAO_ADMIN {
+        bigint id PK
+        bigint admin_id FK
+        varchar tipo
+        bigint conta_id FK
+        bigint transacao_id FK
+        varchar motivo
+        datetime data_hora
     }
     CATEGORIA_TRANSFERENCIA {
         bigint transacao_id PK, FK
@@ -314,6 +331,12 @@ Interactive docs (Swagger): `http://localhost:8080/api/swagger-ui.html`
 | `PUT` | `/notificacoes/lidas` | Mark as read up to a given notice |
 | `GET` | `/push/chave-publica` | VAPID key for the browser to subscribe |
 | `POST` `DELETE` | `/push/inscricoes` | Turns notifications on or off for this device |
+| `GET` | `/admin/contas` | (admin) Finds accounts by name, e-mail, CPF or number |
+| `GET` | `/admin/contas/{numero}` `/extrato` | (admin) An account, its history and statement |
+| `POST` `DELETE` | `/admin/contas/{numero}/bloqueio` | (admin) Blocks or unblocks an account, with a reason |
+| `GET` | `/admin/transacoes/{id}` | (admin) Any receipt |
+| `POST` | `/admin/transacoes/{id}/estorno` | (admin) Refunds a transfer |
+| `GET` | `/admin/acoes` | (admin) The log of everything admins did |
 | `GET` `POST` | `/contatos` | Saved contacts and recent recipients; saves a contact |
 | `PUT` `DELETE` | `/contatos/{id}` | Renames or removes a contact |
 | `GET` | `/limites` | Current limit, how much was used and how much is left |
@@ -415,7 +438,7 @@ cd backend
 ./mvnw test
 ```
 
-There are 405 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
+There are 430 tests: unit tests (JUnit and Mockito, no database) and integration tests that start the whole application against a throwaway MySQL in Docker (Testcontainers). Without Docker, the integration tests are skipped.
 
 ## Roadmap
 

@@ -88,6 +88,24 @@ class MigracoesTest {
 				.isInstanceOf(DataAccessException.class);
 	}
 
+	@Test
+	void estornoPrecisaApontarParaATransferenciaEUmaVezSo() {
+		long origem = criarConta("00000000001", "0001");
+		long destino = criarConta("00000000002", "0002");
+		inserirTransacao("TRANSFERENCIA", "10.00", origem, destino, "chave-1");
+		long original = ultimoId();
+
+		assertThatThrownBy(() -> inserirTransacao("ESTORNO", "10.00", destino, origem, "chave-2"))
+				.isInstanceOf(DataAccessException.class); // sem estorno_de
+		jdbc.update("""
+				INSERT INTO transacao (tipo, valor, conta_origem_id, conta_destino_id, data_hora, chave_idempotencia, estorno_de)
+				VALUES ('ESTORNO', 10.00, ?, ?, UTC_TIMESTAMP(6), 'chave-3', ?)""", destino, origem, original);
+		assertThatThrownBy(() -> jdbc.update("""
+				INSERT INTO transacao (tipo, valor, conta_origem_id, conta_destino_id, data_hora, chave_idempotencia, estorno_de)
+				VALUES ('ESTORNO', 10.00, ?, ?, UTC_TIMESTAMP(6), 'chave-4', ?)""", destino, origem, original))
+				.isInstanceOf(DataAccessException.class); // a mesma transferência duas vezes
+	}
+
 	private long criarConta(String cpf, String numero) {
 		jdbc.update("""
 				INSERT INTO usuario (nome, cpf, email, senha_hash, criado_em)

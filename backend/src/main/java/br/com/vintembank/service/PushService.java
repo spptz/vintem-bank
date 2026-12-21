@@ -230,6 +230,11 @@ public class PushService {
 		case AUMENTO_DE_LIMITE_PEDIDO -> "Novo limite de " + Dinheiro.formatar(texto.valor()) + " a partir de "
 				+ aviso.detalhe() + ". Não foi você? Abra o app.";
 		case LIMITE_AUMENTADO -> "Seu limite diário agora é de " + Dinheiro.formatar(texto.valor()) + ".";
+		case ESTORNO_RECEBIDO -> "Você recebeu de volta " + Dinheiro.formatar(texto.valor())
+				+ " da transferência para " + aviso.nomeOrigem() + ".";
+		case ESTORNO_DEBITADO -> Dinheiro.formatar(texto.valor()) + " recebidos de " + aviso.nomeDestino()
+				+ " foram devolvidos.";
+		case CONTA_BLOQUEADA, CONTA_DESBLOQUEADA -> texto.mensagem();
 		default -> texto.mensagem() + " Não foi você? Abra o app.";
 		};
 		Map<String, String> conteudo = new LinkedHashMap<>();

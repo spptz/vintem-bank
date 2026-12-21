@@ -14,6 +14,10 @@ import jakarta.persistence.LockModeType;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
+	/** Para a área de administração: lido a cada pedido, então tirar o papel vale na hora. */
+	@Query("select (count(u) > 0) from Usuario u where u.id = :id and u.papel = br.com.vintembank.entity.Papel.ADMIN")
+	boolean ehAdmin(@Param("id") Long id);
+
 	Optional<Usuario> findByEmail(String email);
 
 	Optional<Usuario> findByCpf(String cpf);

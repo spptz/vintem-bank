@@ -37,6 +37,23 @@ public interface ContaRepository extends JpaRepository<Conta, Long> {
 	@Query("select c.id from Conta c where c.numero = :numero")
 	Optional<Long> idPorNumero(@Param("numero") String numero);
 
+	/**
+	 * A busca do painel de administração: por parte do nome, pelo e-mail, pelo CPF ou pelo número da conta.
+	 * Os parâmetros que não se aplicam vêm nulos, e "x = null" nunca é verdadeiro em SQL.
+	 */
+	@Query(value = """
+			select new br.com.vintembank.dto.AdminContaResponse(
+				c.numero, u.nome, u.email, u.cpf, c.status, c.saldo, u.criadoEm, u.papel)
+			from Conta c join c.usuario u
+			where lower(u.nome) like :nome escape '!' or u.email = :email or u.cpf = :cpf or c.numero = :numero
+			order by u.nome, c.id""",
+			countQuery = """
+			select count(c) from Conta c join c.usuario u
+			where lower(u.nome) like :nome escape '!' or u.email = :email or u.cpf = :cpf or c.numero = :numero""")
+	org.springframework.data.domain.Page<br.com.vintembank.dto.AdminContaResponse> buscarParaAdmin(
+			@Param("nome") String nome, @Param("email") String email, @Param("cpf") String cpf,
+			@Param("numero") String numero, org.springframework.data.domain.Pageable pagina);
+
 	/** A conta com o titular já carregado ("join fetch"): uma consulta só, em vez de duas. */
 	@Query("select c from Conta c join fetch c.usuario where c.numero = :numero")
 	Optional<Conta> buscarComTitular(@Param("numero") String numero);

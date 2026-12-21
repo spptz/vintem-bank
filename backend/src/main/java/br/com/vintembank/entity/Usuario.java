@@ -3,7 +3,12 @@ package br.com.vintembank.entity;
 import java.time.Duration;
 import java.time.Instant;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,6 +56,12 @@ public class Usuario {
 	@Column(name = "foto_atualizada_em")
 	private Instant fotoAtualizadaEm;
 
+	/** Só leitura: quem muda é o comando scripts/servidor/admin.sh, direto no banco. */
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(nullable = false, length = 10, insertable = false, updatable = false)
+	private Papel papel = Papel.CLIENTE;
+
 	/** Exigido pelo JPA. Não use no código da aplicação. */
 	protected Usuario() {
 	}
@@ -65,6 +76,10 @@ public class Usuario {
 
 	public Long getId() {
 		return id;
+	}
+
+	public boolean ehAdmin() {
+		return papel == Papel.ADMIN;
 	}
 
 	public String getNome() {

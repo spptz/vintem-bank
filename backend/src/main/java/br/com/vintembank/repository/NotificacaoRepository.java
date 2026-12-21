@@ -21,11 +21,14 @@ public interface NotificacaoRepository extends Repository<Notificacao, Long> {
 
 	@Query(value = """
 			select new br.com.vintembank.repository.LinhaDeNotificacao(
-				n.id, n.tipo, n.valor, n.detalhe, n.apareceEm, n.lidaEm, t.id, t.valor, t.viaPix, titular.nome)
+				n.id, n.tipo, n.valor, n.detalhe, n.apareceEm, n.lidaEm, t.id, t.valor, t.viaPix, titular.nome,
+				titularDestino.nome)
 			from Notificacao n
 				left join n.transacao t
 				left join t.contaOrigem origem
 				left join origem.usuario titular
+				left join t.contaDestino destino
+				left join destino.usuario titularDestino
 			where n.conta.id = :contaId and n.apareceEm <= :agora
 			order by n.apareceEm desc, n.id desc""",
 			countQuery = "select count(n) from Notificacao n where n.conta.id = :contaId and n.apareceEm <= :agora")
@@ -67,11 +70,14 @@ public interface NotificacaoRepository extends Repository<Notificacao, Long> {
 
 	@Query("""
 			select new br.com.vintembank.repository.LinhaParaPush(
-				n.conta.id, n.id, n.tipo, n.valor, n.detalhe, n.apareceEm, t.id, t.valor, t.viaPix, titular.nome)
+				n.conta.id, n.id, n.tipo, n.valor, n.detalhe, n.apareceEm, t.id, t.valor, t.viaPix, titular.nome,
+				titularDestino.nome)
 			from Notificacao n
 				left join n.transacao t
 				left join t.contaOrigem origem
 				left join origem.usuario titular
+				left join t.contaDestino destino
+				left join destino.usuario titularDestino
 			where n.id in :ids
 			order by n.id""")
 	List<LinhaParaPush> paraPush(@Param("ids") Collection<Long> ids);

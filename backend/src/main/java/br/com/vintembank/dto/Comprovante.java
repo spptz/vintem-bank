@@ -24,13 +24,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		visible = true)
 @JsonSubTypes({
 		@JsonSubTypes.Type(value = ComprovanteDepositoResponse.class, name = "DEPOSITO"),
-		@JsonSubTypes.Type(value = ComprovanteTransferenciaResponse.class, name = "TRANSFERENCIA") })
+		@JsonSubTypes.Type(value = ComprovanteTransferenciaResponse.class, names = { "TRANSFERENCIA", "ESTORNO" }) })
 @Schema(
 		oneOf = { ComprovanteDepositoResponse.class, ComprovanteTransferenciaResponse.class },
 		discriminatorProperty = "tipo",
 		discriminatorMapping = {
 				@DiscriminatorMapping(value = "DEPOSITO", schema = ComprovanteDepositoResponse.class),
-				@DiscriminatorMapping(value = "TRANSFERENCIA", schema = ComprovanteTransferenciaResponse.class) })
+				@DiscriminatorMapping(value = "TRANSFERENCIA", schema = ComprovanteTransferenciaResponse.class),
+				@DiscriminatorMapping(value = "ESTORNO", schema = ComprovanteTransferenciaResponse.class) })
 public sealed interface Comprovante permits ComprovanteDepositoResponse, ComprovanteTransferenciaResponse {
 
 	Long transacaoId();
