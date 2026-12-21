@@ -5,7 +5,7 @@ import { useFoto } from '../auth/useFoto'
 import { Avatar } from '../components/Avatar'
 import { AvisosProvider } from '../avisos/AvisosProvider'
 import { useAvisos } from '../avisos/useAvisos'
-import { IconeExtrato, IconeInicio, IconeResumo, IconeSair, IconeSino, IconeTransferir } from '../components/Icones'
+import { IconeExtrato, IconeInicio, IconeResumo, IconeEscudo, IconeSair, IconeSino, IconeTransferir } from '../components/Icones'
 import { LimiteDeErro } from '../components/LimiteDeErro'
 import { Logo } from '../components/Logo'
 import { PuxarParaAtualizar } from '../components/PuxarParaAtualizar'
@@ -66,6 +66,7 @@ function Moldura() {
   const { pathname } = useLocation()
   const [saindo, setSaindo] = useState(false)
   const nome = estado.fase === 'autenticado' ? estado.usuario.nome : ''
+  const admin = estado.fase === 'autenticado' && estado.usuario.admin
 
   async function aoSair() {
     setSaindo(true)
@@ -93,6 +94,20 @@ function Moldura() {
               <RotuloDoItem para={para} rotulo={rotulo} />
             </NavLink>
           ))}
+          {admin && (
+            // Sem `end`: continua destacado em /admin/contas/... e /admin/transacoes/...
+            <NavLink
+              to="/admin"
+              className={({ isActive }) =>
+                `mt-4 flex h-11 items-center gap-3 rounded-lg border border-white/10 px-3 font-medium transition-colors ${
+                  isActive ? 'bg-white/10 text-white' : 'text-sobre-marinho hover:bg-white/5 hover:text-white'
+                }`
+              }
+            >
+              <IconeEscudo />
+              Administração
+            </NavLink>
+          )}
         </nav>
 
         <div className="mt-auto border-t border-white/10 pt-5">

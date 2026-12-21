@@ -10,6 +10,8 @@ export interface Usuario {
   cpfMascarado: string
   /** Quando a foto de perfil foi salva; null se não há foto. Muda a cada foto nova. */
   fotoAtualizadaEm: string | null
+  /** Pode usar o painel de administração. */
+  admin: boolean
 }
 
 export interface Conta {
@@ -104,7 +106,8 @@ export interface ComprovanteDeposito {
 }
 
 export interface ComprovanteTransferencia {
-  tipo: 'TRANSFERENCIA'
+  /** ESTORNO: a devolução de uma transferência, no sentido contrário. */
+  tipo: 'TRANSFERENCIA' | 'ESTORNO'
   transacaoId: number
   valor: number
   dataHora: string
@@ -114,6 +117,10 @@ export interface ComprovanteTransferencia {
   categoria: Categoria | null
   origem: Titular
   destino: Titular
+  /** No estorno, a transferência que ele devolveu. */
+  estornoDe: number | null
+  /** Se esta transferência foi estornada, o estorno. */
+  estorno: { transacaoId: number; dataHora: string } | null
 }
 
 /** GET /transacoes/{id}: o campo `tipo` diz qual dos dois formatos chegou. */
@@ -236,6 +243,10 @@ export type TipoNotificacao =
   | 'LIMITE_AUMENTADO'
   | 'CHAVE_PIX_CADASTRADA'
   | 'CHAVE_PIX_EXCLUIDA'
+  | 'ESTORNO_RECEBIDO'
+  | 'ESTORNO_DEBITADO'
+  | 'CONTA_BLOQUEADA'
+  | 'CONTA_DESBLOQUEADA'
 
 /** Um aviso do sininho, já com o texto pronto. */
 export interface Notificacao {
@@ -258,6 +269,56 @@ export interface Notificacoes {
   pagina: number
   totalPaginas: number
   naoLidas: number
+}
+
+// ---------- administração ----------
+
+export interface AdminConta {
+  agencia: string
+  numero: string
+  nome: string
+  email: string
+  cpfMascarado: string
+  status: StatusConta
+  saldo: number
+  clienteDesde: string
+  admin: boolean
+}
+
+export type TipoAcaoAdmin = 'VER_EXTRATO' | 'VER_COMPROVANTE' | 'BLOQUEAR' | 'DESBLOQUEAR' | 'ESTORNAR'
+
+/** Uma linha do registro do que os administradores fizeram. */
+export interface AcaoAdmin {
+  id: number
+  tipo: TipoAcaoAdmin
+  admin: string
+  conta: string
+  titular: string
+  transacaoId: number | null
+  motivo: string | null
+  dataHora: string
+}
+
+/** GET /admin/contas */
+export interface AdminContas {
+  itens: AdminConta[]
+  pagina: number
+  totalPaginas: number
+  total: number
+}
+
+/** GET /admin/contas/{numero} */
+export interface AdminContaDetalhe {
+  conta: AdminConta
+  /** Os últimos bloqueios, desbloqueios e estornos, com o motivo. */
+  historico: AcaoAdmin[]
+}
+
+/** GET /admin/acoes */
+export interface AcoesAdmin {
+  itens: AcaoAdmin[]
+  pagina: number
+  totalPaginas: number
 }
 
 /** Corpo de erro padrão (RFC 9457) devolvido pelo TratadorDeErros. */

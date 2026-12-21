@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../auth/useAuth'
-import { IconeArquivo, IconeCadeado, IconeChave, IconePessoa, IconeSair, IconeSeta } from '../../components/Icones'
+import { IconeArquivo, IconeCadeado, IconeChave, IconeEscudo, IconePessoa, IconeSair, IconeSeta } from '../../components/Icones'
 import { EditorDeFoto } from './EditorDeFoto'
 
 /** /perfil — quem é a pessoa, a conta dela e o menu das telas de cadastro e segurança. */
@@ -52,6 +52,10 @@ export function Perfil() {
           titulo="Privacidade"
           descricao="Baixar meus dados e encerrar a conta"
         />
+        {/* No celular, a barra de baixo já está cheia: a administração fica aqui. */}
+        {usuario.admin && (
+          <Opcao para="/admin" icone={<IconeEscudo />} titulo="Administração" descricao="Contas, bloqueios, estornos e o registro" />
+        )}
       </nav>
 
       {/* No desktop, o Sair já está no menu lateral. */}

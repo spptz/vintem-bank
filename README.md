@@ -76,7 +76,7 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 - [x] Private category on transfers and Pix, with a statement filter
 - [x] Notifications: received money and security changes, with a "Wasn't you?" shortcut
 - [x] Push notifications on phone and computer, even with the site closed (Web Push)
-- [ ] Admin panel, with refunds
+- [x] Admin panel: find accounts, block and unblock with a reason, refund transfers, and a log of everything admins do
 
 ## Technical decisions
 
@@ -462,7 +462,7 @@ There are 430 tests: unit tests (JUnit and Mockito, no database) and integration
 - [x] Saved contacts and recent recipients
 - [x] Summary dashboard with charts and categories
 - [x] Notifications
-- [ ] Admin panel and refunds
+- [x] Admin panel and refunds
 
 ## Author
 

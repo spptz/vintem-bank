@@ -11,17 +11,21 @@ interface LinhaDeLancamentoProps {
   oculto: boolean
   /** Mostra o saldo logo depois do lançamento (no extrato). */
   mostrarSaldo?: boolean
+  /** Para onde o toque leva. Padrão: o comprovante da pessoa; o painel de administração usa o dele. */
+  link?: string
 }
 
 /** Um lançamento; tocar nele abre o comprovante da transação. */
-export function LinhaDeLancamento({ item, detalhe, oculto, mostrarSaldo = false }: LinhaDeLancamentoProps) {
+export function LinhaDeLancamento({ item, detalhe, oculto, mostrarSaldo = false, link }: LinhaDeLancamentoProps) {
   const location = useLocation()
   const entrada = item.tipo === 'CREDITO'
+  // A API escreve a descrição; um estorno é o único lançamento que começa assim.
+  const estorno = item.descricao.startsWith('Estorno')
 
   return (
     <li>
       <Link
-        to={`/comprovantes/${item.transacaoId}`}
+        to={link ?? `/comprovantes/${item.transacaoId}`}
         // Guardamos de onde viemos, para o "Voltar" do comprovante devolver ao mesmo lugar (com filtros).
         state={{ de: location }}
         className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3.5 transition-colors hover:bg-fundo"
@@ -39,7 +43,7 @@ export function LinhaDeLancamento({ item, detalhe, oculto, mostrarSaldo = false 
               <>
                 {/* Na tela estreita, "Transferência enviada para..." cortaria justo o nome da pessoa. */}
                 <span className="sm:hidden">
-                  {entrada ? 'De' : 'Para'} {item.contraparte.nome}
+                  {estorno ? 'Estorno ·' : entrada ? 'De' : 'Para'} {item.contraparte.nome}
                 </span>
                 <span className="hidden sm:inline">{item.descricao}</span>
               </>

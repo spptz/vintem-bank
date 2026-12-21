@@ -5,11 +5,11 @@ import { useAuth } from '../auth/useAuth'
 import { useAvisos } from '../avisos/useAvisos'
 import { AvisosNoAparelho } from '../components/AvisosNoAparelho'
 import { Botao } from '../components/Botao'
-import { IconeEntrada, IconeEscudo, IconeOlho, IconeOlhoFechado } from '../components/Icones'
+import { IconeEntrada, IconeEscudo, IconeOlho, IconeOlhoFechado, IconeSaida } from '../components/Icones'
 import { Spinner } from '../components/Spinner'
 import { useDados } from '../hooks/useDados'
 import { useSaldoOculto } from '../hooks/useSaldoOculto'
-import { formatarDataHora, formatarMoeda } from '../util/formato'
+import { formatarDataHora, formatarMoeda, formatarMovimento } from '../util/formato'
 
 /** Para onde leva o "Não foi você?" de cada aviso de segurança, e o que a pessoa vai fazer lá. */
 const NAO_FOI_VOCE: Partial<Record<TipoNotificacao, { para: string; acao: string }>> = {
@@ -116,15 +116,17 @@ function Aviso({ aviso, oculto }: { aviso: Notificacao; oculto: boolean }) {
   const naoFoiVoce = NAO_FOI_VOCE[aviso.tipo]
   const location = useLocation()
   const novo = !aviso.lida
+  // O único aviso de dinheiro que sai da conta: o estorno de algo que a pessoa tinha recebido.
+  const saiu = aviso.tipo === 'ESTORNO_DEBITADO'
 
   return (
     <li className="flex gap-3 py-4">
       <span
         className={`grid size-10 shrink-0 place-items-center rounded-full ${
-          aviso.seguranca ? 'bg-cobre-claro text-cobre-escuro' : 'bg-verde/10 text-verde'
+          aviso.seguranca ? 'bg-cobre-claro text-cobre-escuro' : saiu ? 'bg-fundo text-tinta-suave' : 'bg-verde/10 text-verde'
         }`}
       >
-        {aviso.seguranca ? <IconeEscudo /> : <IconeEntrada />}
+        {aviso.seguranca ? <IconeEscudo /> : saiu ? <IconeSaida /> : <IconeEntrada />}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
@@ -138,8 +140,8 @@ function Aviso({ aviso, oculto }: { aviso: Notificacao; oculto: boolean }) {
             {aviso.titulo}
           </p>
           {aviso.valor !== null && (
-            <p className={`shrink-0 font-semibold tabular-nums ${aviso.seguranca ? '' : 'text-verde'}`}>
-              {oculto ? '••••' : `${aviso.seguranca ? '' : '+ '}${formatarMoeda(aviso.valor)}`}
+            <p className={`shrink-0 font-semibold tabular-nums ${aviso.seguranca || saiu ? '' : 'text-verde'}`}>
+              {oculto ? '••••' : aviso.seguranca ? formatarMoeda(aviso.valor) : formatarMovimento(aviso.valor, !saiu)}
             </p>
           )}
         </div>

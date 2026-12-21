@@ -74,7 +74,7 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 - [x] Categoria particular nas transferências e no Pix, com filtro no extrato
 - [x] Notificações: dinheiro recebido e mudanças de segurança, com o atalho "Não foi você?"
 - [x] Notificações no celular e no computador, mesmo com o site fechado (Web Push)
-- [ ] Painel de administração, com estorno
+- [x] Painel de administração: achar contas, bloquear e desbloquear com motivo, estornar transferências e um registro de tudo o que os administradores fazem
 
 ## Decisões técnicas
 
@@ -460,7 +460,7 @@ São 430 testes: de unidade (JUnit e Mockito, sem banco) e de integração, que 
 - [x] Contatos salvos e destinatários recentes
 - [x] Painel de resumo com gráficos e categorias
 - [x] Notificações
-- [ ] Painel de administração e estorno
+- [x] Painel de administração e estorno
 
 ## Autor
 
