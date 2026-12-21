@@ -1,12 +1,14 @@
 # Vintém Bank
 
+<img src="frontend/public/previa.png" alt="Vintém Bank: a fictional digital bank. Java, Spring Boot, React and TypeScript" width="100%">
+
 [![CI](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml/badge.svg)](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml)
 
 🇧🇷 [Leia em português](README.pt-BR.md)
 
 > Every penny counts. *(A "vintém" was an old Brazilian coin of very little value.)*
 
-A fictional digital bank with sign-up, simulated deposits, transfers between accounts and account statements. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
+A fictional digital bank with simulated deposits, transfers and Pix, a spending dashboard, notifications on the phone and an admin panel with refunds. The project is about keeping money consistent: no operation is left half-done, no balance goes negative and no cent disappears, even under many simultaneous requests.
 
 **Status:** live, with 430 automated tests.
 
@@ -21,15 +23,61 @@ A fictional digital bank with sign-up, simulated deposits, transfers between acc
 3. Transfer to the demo account by clicking **Usar a conta de demonstração**.
 4. Open **Extrato** and click an entry to see its receipt.
 
-<img src="docs/imagens/inicio.png" alt="Home screen with balance and latest entries" width="100%">
+## Screens
 
-<img src="docs/imagens/resumo.png" alt="Monthly summary: spending by category, money in and out, balance over time and top recipients" width="100%">
-
-<p align="center">
-  <img src="docs/imagens/celular-inicio.png" alt="Home screen on a phone" width="31%">
-  <img src="docs/imagens/celular-confirmar.png" alt="Transfer confirmation showing the recipient" width="31%">
-  <img src="docs/imagens/celular-perfil.png" alt="Profile menu" width="31%">
-</p>
+<table>
+  <tr><th></th><th>Desktop</th><th>Phone</th></tr>
+  <tr>
+    <td><b>Sign in</b><br>With e-mail or CPF. The sign-up page has a button that fills in fictional data.</td>
+    <td><img src="docs/imagens/entrar-desktop.png" alt="Sign-in page" width="520"></td>
+    <td><img src="docs/imagens/entrar-celular.png" alt="Sign-in page on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Home</b><br>Balance you can hide, shortcuts and the latest entries, with category and message.</td>
+    <td><img src="docs/imagens/inicio-desktop.png" alt="Home screen with balance and latest entries" width="520"></td>
+    <td><img src="docs/imagens/inicio-celular.png" alt="Home screen on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Transfer and Pix</b><br>One field for an account number or any Pix key. The confirmation shows who receives before the money moves.</td>
+    <td><img src="docs/imagens/transferir-desktop.png" alt="Transfer confirmation with the recipient, message and category" width="520"></td>
+    <td><img src="docs/imagens/transferir-celular.png" alt="Transfer confirmation on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Statement</b><br>Filters by period and category, with the balance after each entry.</td>
+    <td><img src="docs/imagens/extrato-desktop.png" alt="Statement with period and category filters" width="520"></td>
+    <td><img src="docs/imagens/extrato-celular.png" alt="Statement on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Receipt</b><br>Both parties, never the balance. The sender can change the category here.</td>
+    <td><img src="docs/imagens/comprovante-desktop.png" alt="Transfer receipt" width="520"></td>
+    <td><img src="docs/imagens/comprovante-celular.png" alt="Transfer receipt on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Summary</b><br>By month or year: spending by category, money in and out, balance over time and top recipients.</td>
+    <td><img src="docs/imagens/resumo-desktop.png" alt="Summary dashboard with charts" width="520"></td>
+    <td><img src="docs/imagens/resumo-celular.png" alt="Summary on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Notifications</b><br>Money received and security changes, with a "Wasn't you?" shortcut. Push to phone and computer.</td>
+    <td><img src="docs/imagens/notificacoes-desktop.png" alt="Notifications with the push notifications card" width="520"></td>
+    <td><img src="docs/imagens/notificacoes-celular.png" alt="Notifications on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Profile</b><br>Personal data, photo, Pix and limits, security and privacy.</td>
+    <td><img src="docs/imagens/perfil-desktop.png" alt="Profile menu" width="520"></td>
+    <td><img src="docs/imagens/perfil-celular.png" alt="Profile on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Pix and limits</b><br>Up to 5 keys, always from your own data, and a daily limit: lowering it is instant, raising it takes 24 hours.</td>
+    <td><img src="docs/imagens/pix-desktop.png" alt="Pix keys and daily limit" width="520"></td>
+    <td><img src="docs/imagens/pix-celular.png" alt="Pix keys on a phone" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Admin panel</b><br>A scam case: the account was blocked and the transfer refunded, each with a reason that stays in the log.</td>
+    <td><img src="docs/imagens/admin-desktop.png" alt="Admin view of a blocked account with its history" width="520"></td>
+    <td><img src="docs/imagens/admin-celular.png" alt="Admin view on a phone" width="180"></td>
+  </tr>
+</table>
 
 ## Highlights
 

@@ -1,12 +1,14 @@
 # Vintém Bank
 
+<img src="frontend/public/previa.png" alt="Vintém Bank: banco digital fictício. Java, Spring Boot, React e TypeScript" width="100%">
+
 [![CI](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml/badge.svg)](https://github.com/spptz/vintem-bank/actions/workflows/ci.yml)
 
 🇺🇸 [Read in English](README.md)
 
 > Cada vintém conta.
 
-Banco digital fictício, com cadastro, depósito simulado, transferência entre contas e extrato. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
+Banco digital fictício, com depósito simulado, transferência e Pix, painel de gastos, notificações no celular e painel de administração com estorno. O foco do projeto é a consistência do dinheiro: nenhuma operação fica pela metade, nenhum saldo fica negativo e nenhum centavo some, mesmo com muitas requisições ao mesmo tempo.
 
 **Status:** no ar, com 430 testes automatizados.
 
@@ -21,15 +23,61 @@ Banco digital fictício, com cadastro, depósito simulado, transferência entre 
 3. Transfira para a conta de demonstração, clicando em **Usar a conta de demonstração**.
 4. Abra o **Extrato** e clique num lançamento para ver o comprovante.
 
-<img src="docs/imagens/inicio.png" alt="Tela inicial com saldo e últimos lançamentos" width="100%">
+## Telas
 
-<img src="docs/imagens/resumo.png" alt="Resumo do mês: gastos por categoria, entradas e saídas, evolução do saldo e quem mais recebeu" width="100%">
-
-<p align="center">
-  <img src="docs/imagens/celular-inicio.png" alt="Tela inicial no celular" width="31%">
-  <img src="docs/imagens/celular-confirmar.png" alt="Confirmação da transferência, com quem vai receber" width="31%">
-  <img src="docs/imagens/celular-perfil.png" alt="Menu do perfil" width="31%">
-</p>
+<table>
+  <tr><th></th><th>Computador</th><th>Celular</th></tr>
+  <tr>
+    <td><b>Entrar</b><br>Com e-mail ou CPF. A página de cadastro tem um botão que preenche dados fictícios.</td>
+    <td><img src="docs/imagens/entrar-desktop.png" alt="Página de entrar" width="520"></td>
+    <td><img src="docs/imagens/entrar-celular.png" alt="Página de entrar no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Início</b><br>Saldo que dá para esconder, atalhos e os últimos lançamentos, com categoria e recado.</td>
+    <td><img src="docs/imagens/inicio-desktop.png" alt="Tela inicial com saldo e últimos lançamentos" width="520"></td>
+    <td><img src="docs/imagens/inicio-celular.png" alt="Tela inicial no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Transferir e Pix</b><br>Um campo só para número de conta ou qualquer chave Pix. A confirmação mostra quem recebe antes de o dinheiro sair.</td>
+    <td><img src="docs/imagens/transferir-desktop.png" alt="Confirmação da transferência, com quem recebe, recado e categoria" width="520"></td>
+    <td><img src="docs/imagens/transferir-celular.png" alt="Confirmação da transferência no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Extrato</b><br>Filtros de período e de categoria, com o saldo depois de cada lançamento.</td>
+    <td><img src="docs/imagens/extrato-desktop.png" alt="Extrato com filtros de período e categoria" width="520"></td>
+    <td><img src="docs/imagens/extrato-celular.png" alt="Extrato no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Comprovante</b><br>As duas partes, nunca o saldo. Quem enviou troca a categoria por aqui.</td>
+    <td><img src="docs/imagens/comprovante-desktop.png" alt="Comprovante de transferência" width="520"></td>
+    <td><img src="docs/imagens/comprovante-celular.png" alt="Comprovante no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Resumo</b><br>Por mês ou por ano: gastos por categoria, o que entrou e saiu, evolução do saldo e quem mais recebeu.</td>
+    <td><img src="docs/imagens/resumo-desktop.png" alt="Painel de resumo com gráficos" width="520"></td>
+    <td><img src="docs/imagens/resumo-celular.png" alt="Resumo no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Notificações</b><br>Dinheiro recebido e mudanças de segurança, com o atalho "Não foi você?". Push no celular e no computador.</td>
+    <td><img src="docs/imagens/notificacoes-desktop.png" alt="Notificações, com o cartão de ativar no aparelho" width="520"></td>
+    <td><img src="docs/imagens/notificacoes-celular.png" alt="Notificações no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Perfil</b><br>Dados pessoais, foto, Pix e limites, segurança e privacidade.</td>
+    <td><img src="docs/imagens/perfil-desktop.png" alt="Menu do perfil" width="520"></td>
+    <td><img src="docs/imagens/perfil-celular.png" alt="Perfil no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Pix e limites</b><br>Até 5 chaves, sempre com os seus próprios dados, e o limite diário: diminuir vale na hora, aumentar leva 24 horas.</td>
+    <td><img src="docs/imagens/pix-desktop.png" alt="Chaves Pix e limite diário" width="520"></td>
+    <td><img src="docs/imagens/pix-celular.png" alt="Chaves Pix no celular" width="180"></td>
+  </tr>
+  <tr>
+    <td><b>Painel de administração</b><br>Um caso de golpe: a conta foi bloqueada e a transferência estornada, cada uma com um motivo que fica no registro.</td>
+    <td><img src="docs/imagens/admin-desktop.png" alt="Visão do administrador de uma conta bloqueada, com o histórico" width="520"></td>
+    <td><img src="docs/imagens/admin-celular.png" alt="Visão do administrador no celular" width="180"></td>
+  </tr>
+</table>
 
 ## Destaques
 
